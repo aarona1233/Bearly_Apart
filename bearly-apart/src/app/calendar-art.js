@@ -422,9 +422,20 @@ const CalendarArt = (() => {
     ctx.restore();
   }
 
+  // The snowman yard door's picture: a little snowman in a top hat and scarf.
+  const YARD_ICON = {
+    balls: [[0, -74, 80, 1], [0, -186, 56, 0], [0, -276, 40, 0]],
+    parts: [['scarf-red', 0, -236, 0, 0.8, 2], ['eye-coal', -13, -286, 0, 0.9, 2], ['eye-coal', 13, -286, 0, 0.9, 2], ['carrot', 1, -274, 0.1, 0.8, 2], ['button-red', 0, -196, 0, 1, 1], ['button-red', 0, -166, 0, 1, 1], ['top-hat', 0, -312, 0, 0.8, 2]],
+  };
+
+  // What Santa brought, as an icon: an ornament (or animal) or a snowman part.
+  const extraIcon = (m) => (m.part ? { kind: 'part', item: m.part } : { kind: 'ornament', item: m.item, c: m.c });
+
   // The little picture of a reward, centred on (x, y), about size px.
   function icon(ctx, r, x, y, size) {
     if (r.kind === 'ornament' && r.item) return TreeArt.drawOrnament(ctx, r.item, r.c || 0, x, y - size * 0.5, size * 1.05);
+    if (r.kind === 'part' && typeof SnowArt !== 'undefined') return SnowArt.icon(ctx, r.item, x, y, size);
+    if (r.kind === 'yard' && typeof SnowArt !== 'undefined') return SnowArt.drawRecipe(ctx, YARD_ICON, x, y + size * 0.47, size / 400, { lit: true });
     if (r.kind === 'star') return TreeArt.drawOrnament(ctx, 'star', 0, x, y - size * 0.5, size);
     if (r.kind === 'snow') return TreeArt.drawOrnament(ctx, 'snowflake', 0, x, y - size * 0.46, size * 0.95);
     if (r.kind === 'lights') return lightString(ctx, x, y, size);
@@ -1601,7 +1612,7 @@ const CalendarArt = (() => {
       more.forEach((m, k) => {
         const at = 1700 + k * (2900 / more.length);
         burst(ctx, d, ev - at);
-        rewardPop(ctx, d, { kind: 'ornament', item: m.item, c: m.c }, ev - at);
+        rewardPop(ctx, d, extraIcon(m), ev - at);
       });
     }
     if (evOn && fx.type === 'star') bigStarGlow(ctx, ev);
@@ -1630,7 +1641,7 @@ const CalendarArt = (() => {
     return ev < 0 || ev > ms ? 0 : Math.max(0, Math.min(1, ev / 800, (ms - ev) / 800));
   }
 
-  return { W, H, DOORS, HOME, EVENT_AT, EVENT_MS, HOUSES, DOOR_SETS, load, drawCalendar, drawBackdrop, darkness, doorAt, icon, eventFor, eventText, eventBears, progress, momentMs };
+  return { W, H, DOORS, HOME, EVENT_AT, EVENT_MS, HOUSES, DOOR_SETS, load, drawCalendar, drawBackdrop, darkness, doorAt, icon, extraIcon, eventFor, eventText, eventBears, progress, momentMs };
 })();
 
 if (typeof module !== 'undefined') module.exports = CalendarArt;

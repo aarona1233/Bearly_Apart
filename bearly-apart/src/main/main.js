@@ -15,6 +15,7 @@ const { BoothSession } = require('./booth-session');
 const { localDate } = require('./booth');
 const { TreeSession } = require('./tree-session');
 const advent = require('./advent');
+const snowman = require('./snowman');
 const { KINDS: ORNAMENT_KINDS, doorLabel, dateName, LAST_DAY } = require('./tree');
 const { Relay } = require('./relay');
 const { IMessageWatcher } = require('./imessage');
@@ -111,9 +112,9 @@ function userAssetsDir() {
 }
 
 function resolveAsset(name) {
-  // The booth's, the tree's (and its picture ornaments in tree/items) and the draft game's pictures keep to folders
-  // of their own.
-  const [, folder, file] = name.match(/^(booth|tree)\/((?:items\/)?[\w.-]+)$/) || [];
+  // The booth's, the tree's (and its picture ornaments in tree/items), the snowman yard's and the draft game's
+  // pictures keep to folders of their own.
+  const [, folder, file] = name.match(/^(booth|tree|yard)\/((?:items\/)?[\w.-]+)$/) || [];
   if (file) {
     const p = path.join(BUNDLED_ASSETS, folder, file);
     return fs.existsSync(p) ? p : null;
@@ -326,6 +327,7 @@ function liveState() {
     draftOpen: !!booth?.draftUnlocked() || !!draftGame?.state,
     booth: booth ? { tab: booth.canShoot() || booth.view().sessions.some((s) => s.status === 'done'), open: booth.isOpen(), needsMe: booth.needsMe() } : null,
     tree: tree ? { tab: tree.visible(), needsMe: treeNeedsMe() } : null,
+    yard: { tab: yardIsOpen(), needsMe: yardIsOpen() && !!yardSession()?.unseen() },
     activity: activity.items,
   };
 }
@@ -1012,9 +1014,11 @@ function makeTree({ file, demo = false }) {
       const santa = r.more?.length ? ` (and Santa brought ${r.more.map((m) => `${m.emoji} ${m.name}`).join(', ')})` : '';
       if (!demo) activity.add({ dir: 'out', text: `🎁 You opened door ${doorLabel(r.day)}${r.title ? `: ${r.title}` : ''}${santa}` });
       if (r.kind === 'snow') play({ scene: 'snow-day', priority: 5, label: '❄️ a snow day', vars: brain.vars() });
+      if (r.kind === 'yard' && !demo) activity.add({ dir: 'out', text: '⛄ The snowman yard is open (Rooms → Snowman)' });
     },
     onChange: () => {
       ui?.sendTree();
+      ui?.sendYard();
       ui?.refresh();
     },
     onHang: (h) => {
@@ -1050,6 +1054,7 @@ function makeTree({ file, demo = false }) {
 }
 
 function startTree() {
+  realYard = makeYard({});
   realTree = makeTree({ file: path.join(app.getPath('userData'), 'tree.json') });
   tree = realTree;
   if (st().treeDemo) setTreeDemo(true);
@@ -1067,6 +1072,7 @@ function setTreeDemo(on) {
   tree = demoTree || realTree;
   log(`[tree] demo ${on ? 'on' : 'off'}`);
   ui?.sendTree();
+  ui?.sendYard();
   ui?.refresh();
 }
 
@@ -1099,6 +1105,8 @@ function demoAction(a) {
   }
   if (a.type === 'demo-reset') {
     fs.rmSync(demoFile(), { force: true });
+    fs.rmSync(path.join(app.getPath('userData'), 'yard-demo.json'), { force: true });
+    demoYard = null;
     stores.state.set({ treeDemoDay: 1 });
     setTreeDemo(true);
     return { ok: true };
@@ -1125,6 +1133,82 @@ function demoAction(a) {
     return { ok: true };
   }
   return null;
+}
+
+// ---------- the snowman yard (snowman.js; the game itself is in the window: yard.js) --------------
+// Opens with its calendar door (Dec 9). Finished snowmen go to the other app as "yard" messages; the demo has a yard
+// of its own (yard-demo.json) whose pretend partner sends one back.
+let realYard = null;
+let demoYard = null;
+const PART_INFO = Object.fromEntries(Object.entries(snowman.PARTS).map(([id, p]) => [id, { name: p.name, emoji: p.emoji, shelf: p.shelf, bonus: !!p.bonus }]));
+// The demo partner's snowman: three snowballs, a top hat, coal eyes, a carrot, a scarf, twig arms and two buttons.
+const DEMO_SNOWMAN = {
+  balls: [[0, -74, 80, 1], [2, -196, 60, 0], [0, -294, 44, 0]],
+  parts: [
+    ['stick-twig', -50, -208, 3.5, 0.9, 1],
+    ['stick-twig', 52, -214, -0.35, 0.9, 1],
+    ['button-red', 2, -214, 0, 1, 1],
+    ['button-red', 2, -180, 0, 1, 1],
+    ['scarf-red', 1, -256, 0, 0.82, 2],
+    ['eye-coal', -15, -305, 0, 0.85, 2],
+    ['eye-coal', 15, -305, 0, 0.85, 2],
+    ['carrot', 2, -292, 0.1, 0.85, 2],
+    ['mouth-pebbles', 0, -276, 0, 0.75, 2],
+    ['top-hat', 0, -334, 0, 0.88, 2],
+  ],
+};
+
+function makeYard({ demo = false }) {
+  const store = new JsonFile(path.join(app.getPath('userData'), demo ? 'yard-demo.json' : 'yard.json'), {});
+  const play = (item) => player.play(demo ? { ...item, priority: 9, preview: true } : item);
+  return new snowman.YardSession({
+    config: cfg,
+    publish: demo ? async () => {} : (text) => brain.send('yard', { text }),
+    load: () => store.data,
+    save: (d) => store.set(d),
+    onChange: () => {
+      ui?.sendYard();
+      ui?.refresh();
+    },
+    onGift: (theirs) => {
+      if (!demo) activity.add({ dir: 'in', text: `⛄ ${partnerName()} built you a snowman` });
+      play({ scene: 'snowman-gift', priority: 3, label: `⛄ ${partnerName()} built a snowman`, vars: brain.vars({ snowman: theirs.recipe }) });
+      if (!demo) notifyTree(`${partnerName()} built you a snowman ⛄ He’s in your yard: Rooms → Snowman.`, 'yard');
+    },
+    log,
+  });
+}
+
+const yardSession = () => (tree?.demo ? demoYard || (demoYard = makeYard({ demo: true })) : realYard);
+const yardIsOpen = () => !!tree && !!yardSession() && (tree.isUp() || !!tree.demo) && tree.yardOpen();
+
+function yardView() {
+  const ys = yardSession();
+  const open = yardIsOpen();
+  return {
+    open,
+    demo: !!tree?.demo,
+    names: { me: cfg().me.name || 'You', them: partnerName() },
+    box: open ? snowman.boxFor(tree.partsOwned()) : [],
+    parts: PART_INFO,
+    shelves: snowman.SHELVES,
+    lit: !!tree?.demo || (presence === 'here' && st().partnerPresence?.state === 'here'),
+    ...(ys ? ys.view() : {}),
+  };
+}
+
+async function yardAction(a) {
+  const ys = yardSession();
+  if (!ys || !yardIsOpen()) return { ok: false, error: 'The snowman yard isn’t open yet.' };
+  if (a?.type === 'draft') return ys.saveDraft(a.draft);
+  if (a?.type === 'seen') return ys.markSeen();
+  if (a?.type === 'finish') {
+    const r = await ys.finish(a.recipe);
+    if (r.ok && !tree.demo) activity.add({ dir: 'out', text: `⛄ You sent ${partnerName()} a snowman` });
+    if (r.ok && tree.demo && !ys.view().theirs) setTimeout(() => demoYard?.pretendTheirs(DEMO_SNOWMAN), 4000);
+    return r;
+  }
+  return { ok: false, error: 'unknown action' };
 }
 
 // What the delivery scene says about one ornament ("hung a 🔔 bell on") or little animal ("put a 🐧 penguin by").
@@ -1164,11 +1248,11 @@ function treeNeedsMe() {
 }
 
 let treeNotification = null;
-function notifyTree(body) {
+function notifyTree(body, tab = 'tree') {
   if (ui?.win && !ui.win.isDestroyed() && ui.win.isFocused()) return;
   if (!Notification.isSupported()) return;
   treeNotification = new Notification({ title: '🎄 Bearly Apart', body, silent: inRange(cfg().quietHours) || st().snoozedUntil > Date.now() });
-  treeNotification.on('click', () => ui.openWindow('tree'));
+  treeNotification.on('click', () => ui.openWindow(tab));
   treeNotification.show();
 }
 
@@ -1207,7 +1291,7 @@ function treeAction(a) {
   // The door editor (tester only): what's behind every door, and saving it.
   if (a?.type === 'doors-get') {
     if (!st().testerUnlocked) return { ok: false, error: 'locked' };
-    return { ok: true, doors: advent.cleanContents(loadDoors()), ornaments: Object.keys(ORNAMENT_KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half'), source: !app.isPackaged };
+    return { ok: true, doors: advent.cleanContents(loadDoors()), ornaments: Object.keys(ORNAMENT_KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half', advent.BONUS_GIFTS), source: !app.isPackaged };
   }
   if (a?.type === 'doors-save') {
     if (!st().testerUnlocked) return { ok: false, error: 'locked' };
@@ -1409,6 +1493,13 @@ app.whenReady().then(() => {
       if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
       return booth.onEvent(ev);
     }
+    // A snowman from them (or their app saying it got mine).
+    if (ev.type === 'yard') {
+      if (ev.from !== cfg().partner.id) return;
+      brain.heard(ev);
+      log(`[relay] ← yard from ${ev.from}`);
+      return realYard.receive(ev.text);
+    }
     if (ev.type === 'tree') {
       if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
       if (ev.from === cfg().partner.id && ev.status === 'op') brain.heard(ev);
@@ -1420,6 +1511,8 @@ app.whenReady().then(() => {
       if (ev.from === cfg().partner.id && ev.status === 'state') brain.heard(ev);
       return draftGame.onEvent(ev);
     }
+    // They're back: if their app never said it got my snowman, it goes again.
+    if (ev.type === 'presence' && ev.from === cfg().partner.id && ev.presence === 'here') realYard?.resend();
     if (ev.from !== cfg().me.id) {
       log(`[relay] ← ${ev.type}${ev.status ? `:${ev.status}` : ''} from ${ev.from}`);
       const bookkeeping = ['presence', 'seen', 'diag', 'ping', 'pong', 'logreq', 'logpart', 'testplay', 'candyscore'].includes(ev.type);
@@ -1438,6 +1531,7 @@ app.whenReady().then(() => {
     if (up) draftGame.onConnected(); // moves the relay no longer has
     if (up) booth.onConnected(); // photos the relay no longer has
     if (up) realTree.onConnected(); // ornaments hung while this computer was off
+    if (up) realYard.resend(); // a snowman their app hasn't said it got
   });
 
   // BA_CHATDB points the watcher at a fake chat.db so the iMessage path can be tested off a Mac.
@@ -1468,7 +1562,7 @@ app.whenReady().then(() => {
     pairingCode: () => encodePairing(cfg()),
     linkCode: () => encodeLink(cfg()),
     deviceName: DEVICE_NAME,
-    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), logFile: () => log.file() },
+    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, logFile: () => log.file() },
   });
   activity.on('change', () => ui.refresh());
   ui.start();

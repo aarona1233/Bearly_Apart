@@ -6,6 +6,7 @@
 // merged copy ("state"). Copies merge the same way whichever order they arrive in. No Electron here.
 const T = require('./tree');
 const A = require('./advent');
+const S = require('./snowman');
 
 const PENDING_TIMEOUT_MS = 8000;
 const SYNC_GAP_MS = 10 * 60_000;
@@ -99,6 +100,10 @@ class TreeSession {
 
   // One ornament or animal as this person gets it (their half of the heart, their colour).
   gift(item) {
+    if (S.isPartGift(item)) {
+      const p = S.PARTS[S.partOf(item)];
+      return { item, part: S.partOf(item), name: p.name, emoji: p.emoji };
+    }
     const kind = item === 'heart-half' ? T.halfFor(this.config().me.character) : item;
     const k = T.KINDS[kind];
     return { item: kind, c: T.colorOf(T.itemId(this.me(), kind), this.people()), name: k?.name, emoji: k?.emoji, skirt: !!k?.skirt };
@@ -115,11 +120,25 @@ class TreeSession {
     if (c.kind === 'ornament') {
       Object.assign(out, this.gift(c.item));
       if (!out.title) out.title = out.skirt ? `A little ${out.name} for under the tree ${out.emoji}` : `A ${out.name} for the tree ${out.emoji}`;
-      if (c.more?.length) out.more = c.more.map((m) => this.gift(m));
     }
+    if (c.more?.length) out.more = c.more.map((m) => this.gift(m));
+    if (c.kind === 'yard' && !out.title) out.title = 'Snowman time ⛄';
     if (c.kind === 'snow' && !out.title) out.title = 'A snow day ❄️';
     if (c.kind === 'lights' && !out.title) out.title = 'The tree lights ✨';
     return out;
+  }
+
+  // The snowman yard: open once this person has opened its door (the tab shows from then on, this season).
+  yardOpen(person = this.me()) {
+    const { contents, byDay } = this.calendar();
+    const d = A.yardDay(contents, byDay);
+    return !!d && !!this.cur().opened?.[person]?.[d];
+  }
+
+  // The snowman parts Santa has brought this person on the doors they've opened.
+  partsOwned() {
+    const { contents, byDay } = this.calendar();
+    return [...A.partsFrom(contents, byDay, this.openedDays())];
   }
 
   // Whether a tree has its lights: once its owner has opened the lights door (a shared tree: either of you). With

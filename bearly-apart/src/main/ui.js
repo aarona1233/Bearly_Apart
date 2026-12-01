@@ -92,6 +92,10 @@ class UI {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('tree', this.actions.treeView());
   }
 
+  sendYard() {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('yard', this.actions.yardView());
+  }
+
   sendBoothNote(text) {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('booth-note', text);
   }
@@ -157,6 +161,7 @@ class UI {
     if (live.draftTurn && live.draftOpen) items.push({ label: '🎲  Your move in Draft…', click: () => this.openWindow('draft') });
     if (live.booth?.open) items.push({ label: live.booth.needsMe ? '📸  The photo booth is waiting for you…' : '📸  Photo booth…', click: () => this.openWindow('booth') });
     if (live.tree?.tab) items.push({ label: live.tree.needsMe ? '🎄  The tree is waiting for you…' : '🎄  Christmas tree…', click: () => this.openWindow('tree') });
+    if (live.yard?.tab) items.push({ label: live.yard.needsMe ? '⛄  A snowman is waiting for you…' : '⛄  Snowman yard…', click: () => this.openWindow('yard') });
     items.push({ type: 'separator' });
     for (const [type, s] of Object.entries(SENDABLES)) {
       items.push({ label: `${s.emoji}  Send ${s.short.toLowerCase()}`, enabled: paired, click: () => this.actions.sendEvent(type, {}, { notify: true }) });
@@ -314,6 +319,8 @@ class UI {
     ipcMain.handle('app:booth-assets', () => actions.boothAssets());
     ipcMain.handle('app:tree', (_, action) => actions.treeAction(action));
     ipcMain.handle('app:tree-get', () => actions.treeView());
+    ipcMain.handle('app:yard', (_, action) => actions.yardAction(action));
+    ipcMain.handle('app:yard-get', () => actions.yardView());
     ipcMain.handle('app:tester-candy', (_, where) => actions.testCandy(where === 'there' ? 'there' : 'here'));
     // From the overlay: someone clicked a bear.
     ipcMain.on('poke-back', () => actions.sendEvent('poke'));

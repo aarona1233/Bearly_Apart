@@ -31,7 +31,7 @@ const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', mi
 // ---------- tabs ------------------------------------------------------------
 
 // Three tabs (Send, Rooms, Bears) plus the gear. Rooms and the gear each hold a few pages, picked in a second row.
-const GROUPS = { rooms: ['tree', 'booth', 'draft'], gear: ['settings', 'check'] };
+const GROUPS = { rooms: ['tree', 'yard', 'booth', 'draft'], gear: ['settings', 'check'] };
 const groupOf = (name) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(name)) || '';
 let lastRoom = '';
 // The rooms there are right now (each shows only in its season, or once unlocked).
@@ -61,6 +61,7 @@ function showTab(name) {
   if (name === 'booth') typeof renderBooth === 'function' && renderBooth(true);
   else if (typeof boothLeft === 'function') boothLeft();
   if (typeof treeShown === 'function') treeShown(name === 'tree');
+  if (typeof yardShown === 'function') yardShown(name === 'yard');
 }
 for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 window.ba.onShowTab((tab) => {
@@ -174,6 +175,8 @@ function renderLive() {
   $('booth-tab').hidden = !live.booth?.tab;
   $('booth-dot').hidden = !live.booth?.needsMe;
   $('tree-tab').hidden = !live.tree?.tab;
+  $('yard-tab').hidden = !live.yard?.tab;
+  $('yard-dot').hidden = !live.yard?.needsMe;
   $('tree-dot').hidden = !live.tree?.needsMe;
   // Rooms shows when any room is open; its dot when any room is waiting for you.
   $('rooms-tab').hidden = !openRooms().length;

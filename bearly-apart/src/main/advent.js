@@ -8,11 +8,13 @@
 // the star on Dec 24). Door n is season day n (src/main/tree.js): 1-4 are Nov 27-30, 5-29 are Dec 1-25.
 //
 // There are more things than doors, so doors can hold more than one: the door's own one, then "more" that Santa
-// brings when it opens (the window plays his sleigh for those).
+// brings when it opens (the window plays his sleigh for those). Those can be snowman parts too ("sm-<id>",
+// src/main/snowman.js), for the snowman yard that the Dec 9 door unlocks.
 const crypto = require('crypto');
+const { BONUS_GIFTS, isPartGift, partOf } = require('./snowman');
 
 const DOORS = 29;
-const KINDS = ['ornament', 'note', 'snow', 'star', 'lights'];
+const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard'];
 const MORE = 3; // at most this many extras behind one door
 
 // What the doors hold until Aaron fills them in: the "27" locket on Nov 27, the tree lights on Nov 28, the star on
@@ -21,6 +23,11 @@ const MORE = 3; // at most this many extras behind one door
 const FIRST = ['bauble-zigzag', 'bauble-stripe', 'bauble-dots', 'star', 'snowflake', 'bell', 'candy-cane', 'gingerbread', 'bauble-snow', 'teardrop', 'pinecone', 'mitten', 'present', 'boba', 'plane', 'heart', 'heart-half', 'dudu', 'bubu', 'first-xmas', 'stocking', 'snowman', 'reindeer'];
 const ANIMALS = ['reindeer-tree', 'penguin', 'teddy-gift', 'rudolph', 'polar-bear', 'teddy-antlers', 'goose', 'penguin-hug', 'teddy-tree', 'reindeer-kiss', 'teddy-sleepy'];
 const DECOR = ['santa-star', 'holly', 'gold-bell', 'sock-flake', 'wreath', 'bauble-tree', 'snow-buddy', 'poinsettia', 'gift-stripe', 'bauble-mint', 'cocoa-mug', 'ginger-house', 'bow-cane', 'candle', 'santa', 'sock-tree', 'mini-tree', 'bauble-goldflake', 'sweets', 'santa-hat', 'gift-dots', 'jingle-bells', 'bauble-wave', 'sock-dots', 'ginger-santa', 'santa-sack', 'cocoa'];
+const SANTA_PARTS = { 'candy-cane': 'sm-red-nose', snowflake: 'sm-lights', snowman: 'sm-santa-hat', bubu: 'sm-bubu-ears', star: 'sm-dudu-ears', gingerbread: 'sm-crown' };
+const YARD_DOOR = {
+  instead: 'bell',
+  door: { kind: 'yard', title: 'Snowman time ⛄', text: 'Yesterday’s snow is perfect for packing. Bubu and Dudu are waiting out in the yard!' },
+};
 function dealDoors() {
   const doors = FIRST.map((item) => ({ kind: 'ornament', item, more: [] }));
   // first round: an animal or a decoration on every door, the animals spread out; second round: the rest
@@ -30,7 +37,11 @@ function dealDoors() {
   const rest = [...ANIMALS.slice(Math.ceil(doors.length / 2)), ...decor];
   first.forEach((m, i) => doors[i].more.push(m));
   rest.forEach((m, i) => doors[(i * 3) % doors.length].more.push(m));
-  return doors;
+  // A few snowman parts come later, as a third extra on doors after Dec 9.
+  for (const [item, part] of Object.entries(SANTA_PARTS)) doors[FIRST.indexOf(item)].more.push(part);
+  // The bell's door (Dec 9, the day after the first snow day) opens the snowman yard; the bell and the gold bell come
+  // with it from Santa. It stays in the same place in the list, so no other door moves.
+  return doors.map((d) => (d.item === YARD_DOOR.instead ? { ...YARD_DOOR.door, more: [d.item, ...d.more] } : d));
 }
 const DEFAULT_CONTENTS = [
   { kind: 'ornament', item: 'locket', title: 'It’s the 27th 💝', text: 'Our day. The calendar starts here, and every door after this is one day closer to Christmas.', pin: 1 },
@@ -54,8 +65,11 @@ function cleanContents(list, ornaments = null) {
     if (c.kind === 'ornament') {
       if (typeof c.item !== 'string' || (ornaments && !ornaments.includes(c.item))) continue;
       d.item = c.item;
-      // Santa's extras: known ones, each once, not the door's own.
-      const more = [...new Set(Array.isArray(c.more) ? c.more : [])].filter((m) => typeof m === 'string' && m !== c.item && (!ornaments || ornaments.includes(m))).slice(0, MORE);
+    }
+    if (c.kind === 'ornament' || c.kind === 'yard') {
+      // Santa's extras: known ones (ornaments, animals, snowman parts), each once, not the door's own.
+      const known = (m) => typeof m === 'string' && m !== d.item && (isPartGift(m) || !ornaments || ornaments.includes(m));
+      const more = [...new Set(Array.isArray(c.more) ? c.more : [])].filter(known).slice(0, MORE);
       if (more.length) d.more = more;
     }
     if (c.text) d.text = clean(c.text, 600);
@@ -130,10 +144,22 @@ function ornamentsFrom(contents, byDay, openedDays, half) {
   const out = new Set();
   for (const d of openedDays) {
     const c = contents[byDay[d]];
-    if (c?.kind !== 'ornament') continue;
-    for (const item of [c.item, ...(c.more || [])]) out.add(item === 'heart-half' ? half : item);
+    for (const item of [c?.kind === 'ornament' ? c.item : null, ...(c?.more || [])]) if (item && !isPartGift(item)) out.add(item === 'heart-half' ? half : item);
   }
   return out;
+}
+
+// The snowman parts Santa has brought this person so far (the part ids, without "sm-").
+function partsFrom(contents, byDay, openedDays) {
+  const out = new Set();
+  for (const d of openedDays) for (const item of contents[byDay[d]]?.more || []) if (isPartGift(item)) out.add(partOf(item));
+  return out;
+}
+
+// The day the snowman yard is behind (0 if no door has it).
+function yardDay(contents, byDay) {
+  for (let d = 1; d <= DOORS; d++) if (contents[byDay[d]]?.kind === 'yard') return d;
+  return 0;
 }
 
 // The day the tree lights are behind (0 if no door has them).
@@ -142,4 +168,4 @@ function lightsDay(contents, byDay) {
   return 0;
 }
 
-module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, lightsDay };
+module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, BONUS_GIFTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, partsFrom, lightsDay, yardDay };

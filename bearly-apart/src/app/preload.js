@@ -38,4 +38,7 @@ contextBridge.exposeInMainWorld('ba', {
   tree: (action) => ipcRenderer.invoke('app:tree', action),
   treeGet: () => ipcRenderer.invoke('app:tree-get'),
   onTree: (fn) => ipcRenderer.on('tree', (_, view) => fn(view)),
+  yard: (action) => ipcRenderer.invoke('app:yard', action),
+  yardGet: () => ipcRenderer.invoke('app:yard-get'),
+  onYard: (fn) => ipcRenderer.on('yard', (_, view) => fn(view)),
 });

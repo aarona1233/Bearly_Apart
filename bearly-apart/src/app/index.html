@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="draft.css" />
     <link rel="stylesheet" href="booth.css" />
     <link rel="stylesheet" href="tree.css" />
+    <link rel="stylesheet" href="yard.css" />
   </head>
   <body>
     <header class="top">
@@ -40,6 +41,7 @@
     </nav>
     <nav class="subtabs" data-group="rooms" hidden>
       <button data-tab="tree" id="tree-tab" hidden>🎄 Christmas<span class="tab-dot" id="tree-dot" hidden></span></button>
+      <button data-tab="yard" id="yard-tab" hidden>⛄ Snowman<span class="tab-dot" id="yard-dot" hidden></span></button>
       <button data-tab="booth" id="booth-tab" hidden>📸 Booth<span class="tab-dot" id="booth-dot" hidden></span></button>
       <button data-tab="draft" id="draft-tab" hidden>🎲 Draft<span class="tab-dot" id="draft-dot" hidden></span></button>
     </nav>
@@ -219,6 +221,7 @@
       <section data-page="draft"><div id="draft-root"></div></section>
       <section data-page="booth"><div id="booth-root"></div></section>
       <section data-page="tree"><div id="tree-root"></div></section>
+      <section data-page="yard"><div id="yard-root"></div></section>
 
       <section data-page="animations">
         <div class="card demo-card">
@@ -432,5 +435,8 @@
     <script src="tree-art.js"></script>
     <script src="calendar-art.js"></script>
     <script src="tree.js"></script>
+    <script src="snow-physics.js"></script>
+    <script src="snow-art.js"></script>
+    <script src="yard.js"></script>
   </body>
 </html>

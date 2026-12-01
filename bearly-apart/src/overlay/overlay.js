@@ -95,8 +95,9 @@ class Actor {
     this.bob.className = 'bob';
     this.zoom.style.width = this.face.style.width = this.bob.style.width = '100%';
     this.zoom.style.height = this.face.style.height = this.bob.style.height = '100%';
-    // "tree": the name of a variable holding a tree to draw (tree-art.js), instead of a picture.
-    this.media = def.tree ? treeProp(VARS[def.tree]) : media(def.asset);
+    // "tree": the name of a variable holding a tree to draw (tree-art.js), instead of a picture; "snowman" the same
+    // for a snowman (snow-art.js).
+    this.media = def.tree ? treeProp(VARS[def.tree]) : def.snowman ? snowmanProp(VARS[def.snowman]) : media(def.asset);
     this.bob.append(this.media);
     this.face.append(this.bob);
     this.zoom.append(this.face);
@@ -293,6 +294,42 @@ class Actor {
       await this.step(s);
     }
   }
+}
+
+// ---- a snowman as a prop (drawn by ../app/snow-art.js), standing on a little drift of snow ----
+const SNOW_BOX = 600;
+
+function drawSnowmanProp(cv, recipe, t) {
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, SNOW_BOX, SNOW_BOX);
+  if (!recipe?.balls?.length) return;
+  const b = SnowArt.recipeBounds(recipe);
+  const k = Math.min((SNOW_BOX * 0.9) / Math.max(1, b.x1 - b.x0), (SNOW_BOX * 0.9) / Math.max(1, -b.y0));
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.strokeStyle = 'rgba(150,175,205,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(SNOW_BOX / 2, SNOW_BOX - 16, SNOW_BOX * 0.34, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  SnowArt.drawRecipe(ctx, recipe, SNOW_BOX / 2 - ((b.x0 + b.x1) / 2) * k, SNOW_BOX - 14, k, { t, lit: true });
+}
+
+function snowmanProp(recipe) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = SNOW_BOX;
+  cv.className = 'tree-prop';
+  let last = 0;
+  const tick = (now) => {
+    if (!cv.isConnected && last) return;
+    if (now - last > 80) {
+      last = now;
+      drawSnowmanProp(cv, recipe, now);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return cv;
 }
 
 // ---- the Christmas tree as a prop (drawn by ../app/tree-art.js) ----

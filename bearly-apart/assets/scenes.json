@@ -3572,5 +3572,81 @@
         ]
       }
     ]
+  },
+  "snowman-gift": {
+    "caption": "⛄ {partner} built you a snowman!",
+    "captionMs": 6500,
+    "actors": [
+      {
+        "snowman": "snowman",
+        "size": 330,
+        "at": [
+          "right-200",
+          "bottom+6"
+        ],
+        "hidden": true,
+        "steps": [
+          {
+            "do": "show",
+            "ms": 600
+          },
+          {
+            "do": "wait",
+            "ms": 9000
+          },
+          {
+            "do": "fade",
+            "ms": 800
+          }
+        ]
+      },
+      {
+        "asset": "happy-{pc}.png",
+        "size": 165,
+        "at": [
+          "left-off",
+          "bottom"
+        ],
+        "pokeable": true,
+        "steps": [
+          {
+            "do": "wait",
+            "ms": 400
+          },
+          {
+            "do": "move",
+            "x": "right-590",
+            "ms": 2600
+          },
+          {
+            "do": "jump",
+            "height": 0.35,
+            "ms": 420
+          },
+          {
+            "do": "say",
+            "text": "I built him for you! ⛄",
+            "ms": 3200
+          },
+          {
+            "do": "asset",
+            "src": "wave-{pc}.png"
+          },
+          {
+            "do": "wait",
+            "ms": 2800
+          },
+          {
+            "do": "asset",
+            "src": "happy-{pc}.png"
+          },
+          {
+            "do": "move",
+            "x": "left-off",
+            "ms": 2400
+          }
+        ]
+      }
+    ]
   }
 }

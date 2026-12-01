@@ -155,10 +155,16 @@ const TREE_DEFAULTS = { color: 'classic', garland: 'gold', lights: 'rainbow', to
 
 function trTreeStylerCard() {
   const d = trTreeDraft;
-  const cur = { ...TREE_DEFAULTS, ...(tv.trees.find((t) => t.tree === d.tree)?.style || {}), ...d.style };
+  const spec = tv.trees.find((t) => t.tree === d.tree) || {};
+  const cur = { ...TREE_DEFAULTS, ...(spec.style || {}), ...d.style };
+  // Only the parts the tree has already: the garland, the lights and the topper each show up once the calendar has
+  // brought them, so nothing here can be picked that the tree doesn't show yet.
+  const has = { garland: !!spec.garland, lights: !!spec.lightsUp, topper: !!(spec.star || spec.starGhost) };
+  const later = Object.keys(has).filter((k) => !has[k]).length;
   const card = el('div', { className: 'card tr-styler', id: 'tr-styler' });
-  card.append(el('h2', { textContent: '🎨 Style the tree' }), el('p', { className: 'hint', textContent: `The tree changes as you pick. The lights show once you’ve opened their calendar door, the garland from Dec 7 and the topper on Christmas Eve.${d.tree === 'us' ? ` ${tv.names.them} sees the same tree.` : ''}` }));
+  card.append(el('h2', { textContent: '🎨 Style the tree' }), el('p', { className: 'hint', textContent: `The tree changes as you pick.${later ? ' More to style as the calendar opens.' : ''}${d.tree === 'us' ? ` ${tv.names.them} sees the same tree.` : ''}` }));
   for (const [k, [label, opts]] of Object.entries(TREE_STYLE_OPTIONS)) {
+    if (k in has && !has[k]) continue;
     const row = el('div', { className: 'tr-swatches' });
     for (const [v, text] of Object.entries(opts))
       row.append(
@@ -618,22 +624,35 @@ function calRewardCard(door) {
     body.append(el('p', { textContent: named ? `It’s in your ornament box${r.skirt ? ', ready to sit round the tree skirt' : ''}.` : `${what} It’s in your ornament box.` }));
   }
   if (r.kind === 'snow') body.append(el('p', { textContent: 'Snow is falling on your screen ❄️' }));
+  if (r.kind === 'yard') body.append(el('p', { textContent: 'A new room opened: Rooms → ⛄ Snowman. Roll snowballs, stack them, and dress him up from a box full of parts.' }));
   if (r.text) body.append(el('p', { className: 'cal-note', textContent: r.text }));
   // What Santa brought on top (once his sleigh has been).
   const more = trSantaPending === door.d ? [] : r.more || [];
   if (more.length) {
-    const names = more.map((m) => `${/^[aeiou]/.test(m.name) ? 'an' : 'a'} ${m.name}`);
+    const names = more.map((m) => `${/^[aeiou]/.test(m.name) ? 'an' : 'a'} ${m.name}${m.part ? ' for your snowman' : ''}`);
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    body.append(el('p', { className: 'cal-santa', textContent: `🎅 Santa came by too: ${list}. ${more.length > 1 ? 'They’re' : 'It’s'} in your box.` }));
+    const where = more.every((m) => m.part) ? 'your snowman box' : more.some((m) => m.part) ? 'your boxes' : 'your box';
+    body.append(el('p', { className: 'cal-santa', textContent: `🎅 Santa came by too: ${list}. ${more.length > 1 ? 'They’re' : 'It’s'} in ${where}.` }));
     const row = el('div', { className: 'cal-more' });
     for (const m of more) {
       const cv = el('canvas', { width: 112, height: 112 });
-      CalendarArt.icon(cv.getContext('2d'), { kind: 'ornament', item: m.item, c: m.c }, 56, 56, 96);
+      CalendarArt.icon(cv.getContext('2d'), CalendarArt.extraIcon(m), 56, 56, 96);
       row.append(el('figure', {}, cv, el('figcaption', { textContent: `${m.emoji} ${m.name}` })));
     }
     body.append(row);
   }
   const row = el('div', { className: 'tr-row' });
+  if (r.kind === 'yard')
+    row.append(
+      el('button', {
+        className: 'small',
+        textContent: '⛄ Go build a snowman',
+        onclick: () => {
+          trReward = 0;
+          showTab('yard');
+        },
+      }),
+    );
   if (r.kind === 'ornament' || r.kind === 'star' || r.kind === 'lights')
     row.append(
       el('button', {
@@ -663,7 +682,7 @@ function calRewardCard(door) {
 
 // ---------- the door editor (tester only) ----------
 
-const CAL_KINDS = { ornament: '🎄 Ornament', note: '💌 Note', snow: '❄️ Snow day', lights: '💡 Tree lights', star: '⭐ Star (Christmas Eve)' };
+const CAL_KINDS = { ornament: '🎄 Ornament', note: '💌 Note', snow: '❄️ Snow day', lights: '💡 Tree lights', yard: '⛄ Snowman yard', star: '⭐ Star (Christmas Eve)' };
 
 function calEditor() {
   const card = el('details', { className: 'card cal-editor' });
@@ -684,7 +703,7 @@ function calEditor() {
       const kind = el('select');
       for (const [k, label] of Object.entries(CAL_KINDS)) kind.append(el('option', { value: k, textContent: label }));
       kind.value = d.kind;
-      const ornName = (o) => (o === 'heart-half' ? 'heart halves (one each)' : o.replace(/-/g, ' '));
+      const ornName = (o) => (o === 'heart-half' ? 'heart halves (one each)' : o.startsWith('sm-') ? `⛄ ${o.slice(3).replace(/-/g, ' ')}` : o.replace(/-/g, ' '));
       const item = el('select');
       for (const o of r.ornaments) item.append(el('option', { value: o, textContent: ornName(o) }));
       item.value = d.item || r.ornaments[0];
@@ -705,7 +724,7 @@ function calEditor() {
       pin.value = d.pin ? String(d.pin) : '';
       const sync = () => {
         item.hidden = kind.value !== 'ornament';
-        for (const s of extras) s.hidden = kind.value !== 'ornament';
+        for (const s of extras) s.hidden = kind.value !== 'ornament' && kind.value !== 'yard';
       };
       kind.onchange = sync;
       sync();

@@ -284,7 +284,7 @@ test('the default doors: 29, the locket on Nov 27, the lights on Nov 28, every o
   assert.strictEqual(contents[byDay[2]].kind, 'lights', 'Nov 28 is the lights');
   assert.strictEqual(A.lightsDay(contents, byDay), 2);
   assert.strictEqual(contents[byDay[28]].kind, 'star');
-  const given = contents.flatMap((c) => (c.kind === 'ornament' ? [c.item, ...(c.more || [])] : []));
+  const given = contents.flatMap((c) => [...(c.kind === 'ornament' ? [c.item] : []), ...(c.more || []).filter((m) => !m.startsWith('sm-'))]);
   assert.strictEqual(new Set(given).size, given.length, 'nothing twice');
   const all = Object.keys(T.KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half');
   assert.deepStrictEqual([...given].sort(), all.sort(), 'every ornament and animal is behind some door');
@@ -293,6 +293,20 @@ test('the default doors: 29, the locket on Nov 27, the lights on Nov 28, every o
   const [m] = A.cleanContents([{ kind: 'ornament', item: 'bell', more: ['bell', 'goose', 'goose', 'nope', 'penguin', 'rudolph', 'holly'] }], Object.keys(T.KINDS));
   assert.deepStrictEqual(m.more, ['goose', 'penguin', 'rudolph']);
   assert.strictEqual(A.cleanContents([{ kind: 'ornament', item: 'bell', more: [] }])[0].more, undefined);
+  // The snowman yard: behind Dec 9 (the day after the first snow day), with the bell and gold bell from Santa; the
+  // doors already opened keep what they had.
+  assert.strictEqual(A.yardDay(contents, byDay), 13);
+  assert.deepStrictEqual(contents[byDay[13]].more, ['bell', 'gold-bell']);
+  assert.strictEqual(contents[byDay[12]].kind, 'snow');
+  assert.deepStrictEqual([3, 4].map((d) => contents[byDay[d]].item), ['pinecone', 'heart']);
+  // Santa's snowman parts: each bonus part once, all after the yard opens.
+  const parts = [];
+  for (let d = 1; d <= 29; d++) for (const m of contents[byDay[d]].more || []) if (m.startsWith('sm-')) parts.push([m, d]);
+  assert.deepStrictEqual(parts.map(([m]) => m).sort(), [...A.BONUS_GIFTS].sort());
+  assert.ok(parts.every(([, d]) => d > 13), 'no snowman parts before the yard opens');
+  assert.deepStrictEqual([...A.partsFrom(contents, byDay, [16, 18])].sort(), ['lights', 'red-nose']);
+  const [y] = A.cleanContents([{ kind: 'yard', more: ['bell', 'sm-crown', 'sm-nope'] }], Object.keys(T.KINDS));
+  assert.deepStrictEqual(y.more, ['bell', 'sm-crown'], 'a yard door keeps its extras; unknown parts are dropped');
 });
 
 test('little animals sit round the tree skirt, ornaments hang on the branches', () => {
