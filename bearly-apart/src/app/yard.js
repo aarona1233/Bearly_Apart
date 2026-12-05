@@ -1,5 +1,5 @@
 // The Snowman tab (Rooms → ⛄ Snowman): a backyard where snow falls, Bubu and Dudu come out, and you roll snowballs,
-// stack them and dress the snowman from a box of parts. It opens once the Dec 9 calendar door is open.
+// stack them and dress the snowman from a box of parts. It opens once its calendar door (Dec 5) is open.
 //
 // The physics is snow-physics.js and the drawings snow-art.js; this file is the game: rolling picks up snow, a ball
 // resting still on another packs on (cozy: it's nudged to the middle first), a ball resting on the ground gets a

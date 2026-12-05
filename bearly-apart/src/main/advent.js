@@ -9,7 +9,7 @@
 //
 // There are more things than doors, so doors can hold more than one: the door's own one, then "more" that Santa
 // brings when it opens (the window plays his sleigh for those). Those can be snowman parts too ("sm-<id>",
-// src/main/snowman.js), for the snowman yard that the Dec 9 door unlocks.
+// src/main/snowman.js), for the snowman yard that its own door unlocks (Dec 5 in the shipped doors).
 const crypto = require('crypto');
 const { BONUS_GIFTS, isPartGift, partOf } = require('./snowman');
 
@@ -26,7 +26,7 @@ const DECOR = ['santa-star', 'holly', 'gold-bell', 'sock-flake', 'wreath', 'baub
 const SANTA_PARTS = { 'candy-cane': 'sm-red-nose', snowflake: 'sm-lights', snowman: 'sm-santa-hat', bubu: 'sm-bubu-ears', star: 'sm-dudu-ears', gingerbread: 'sm-crown' };
 const YARD_DOOR = {
   instead: 'bell',
-  door: { kind: 'yard', title: 'Snowman time ⛄', text: 'Yesterday’s snow is perfect for packing. Bubu and Dudu are waiting out in the yard!' },
+  door: { kind: 'yard', title: 'Snowman time ⛄', text: 'Snow fell overnight and it’s perfect for packing. Bubu and Dudu are waiting out in the yard!' },
 };
 function dealDoors() {
   const doors = FIRST.map((item) => ({ kind: 'ornament', item, more: [] }));
@@ -37,10 +37,11 @@ function dealDoors() {
   const rest = [...ANIMALS.slice(Math.ceil(doors.length / 2)), ...decor];
   first.forEach((m, i) => doors[i].more.push(m));
   rest.forEach((m, i) => doors[(i * 3) % doors.length].more.push(m));
-  // A few snowman parts come later, as a third extra on doors after Dec 9.
+  // A few snowman parts come later, as a third extra on doors after the yard's.
   for (const [item, part] of Object.entries(SANTA_PARTS)) doors[FIRST.indexOf(item)].more.push(part);
-  // The bell's door (Dec 9, the day after the first snow day) opens the snowman yard; the bell and the gold bell come
-  // with it from Santa. It stays in the same place in the list, so no other door moves.
+  // The bell's door opens the snowman yard; the bell and the gold bell come with it from Santa. It stays in the same
+  // place in the list, so no other door moves. (In the shipped doors.dat it trades places with the door that lands on
+  // Dec 5 for Aaron and Yimei, so the yard is Dec 5 for them; swapping two entries moves only those two days.)
   return doors.map((d) => (d.item === YARD_DOOR.instead ? { ...YARD_DOOR.door, more: [d.item, ...d.more] } : d));
 }
 const DEFAULT_CONTENTS = [

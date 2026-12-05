@@ -1,4 +1,4 @@
-// The snowman yard: unlocked by its calendar door (Dec 9), a backyard where you roll snowballs, stack them and dress
+// The snowman yard: unlocked by its calendar door (Dec 5), a backyard where you roll snowballs, stack them and dress
 // the snowman from a box of parts (the physics and drawing live in the window: snow-physics.js, snow-art.js, yard.js).
 // This file has the parts in the box and the snowmen you send each other. No Electron here.
 //

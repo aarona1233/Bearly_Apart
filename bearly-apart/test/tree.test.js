@@ -293,8 +293,8 @@ test('the default doors: 29, the locket on Nov 27, the lights on Nov 28, every o
   const [m] = A.cleanContents([{ kind: 'ornament', item: 'bell', more: ['bell', 'goose', 'goose', 'nope', 'penguin', 'rudolph', 'holly'] }], Object.keys(T.KINDS));
   assert.deepStrictEqual(m.more, ['goose', 'penguin', 'rudolph']);
   assert.strictEqual(A.cleanContents([{ kind: 'ornament', item: 'bell', more: [] }])[0].more, undefined);
-  // The snowman yard: behind Dec 9 (the day after the first snow day), with the bell and gold bell from Santa; the
-  // doors already opened keep what they had.
+  // The snowman yard: behind Dec 9 in these default doors (the shipped doors.dat moves it to Dec 5, see the next
+  // test), with the bell and gold bell from Santa; the doors already opened keep what they had.
   assert.strictEqual(A.yardDay(contents, byDay), 13);
   assert.deepStrictEqual(contents[byDay[13]].more, ['bell', 'gold-bell']);
   assert.strictEqual(contents[byDay[12]].kind, 'snow');
@@ -307,6 +307,25 @@ test('the default doors: 29, the locket on Nov 27, the lights on Nov 28, every o
   assert.deepStrictEqual([...A.partsFrom(contents, byDay, [16, 18])].sort(), ['lights', 'red-nose']);
   const [y] = A.cleanContents([{ kind: 'yard', more: ['bell', 'sm-crown', 'sm-nope'] }], Object.keys(T.KINDS));
   assert.deepStrictEqual(y.more, ['bell', 'sm-crown'], 'a yard door keeps its extras; unknown parts are dropped');
+});
+
+test('the shipped doors: the snowman yard is Dec 5 for Aaron and Yimei, every other door stays where it was', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const shipped = A.cleanContents(A.decode(fs.readFileSync(path.join(__dirname, '..', 'assets', 'advent', 'doors.dat'), 'utf8')), kinds);
+  const defaults = A.cleanContents(A.DEFAULT_CONTENTS, kinds);
+  const seed = A.seedFor(['aaron', 'yimei'], 2026);
+  const s = A.order(shipped, seed);
+  const d = A.order(defaults, seed);
+  assert.strictEqual(A.yardDay(shipped, s), 9, 'Dec 5 is season day 9');
+  assert.deepStrictEqual(shipped[s[9]].more, ['bell', 'gold-bell']);
+  // 0.13.1 swapped two entries of the list (not a pin, which would reshuffle every door): only Dec 5 and Dec 9 moved
+  const moved = [];
+  for (let day = 1; day <= 29; day++) if (JSON.stringify(shipped[s[day]]) !== JSON.stringify(defaults[d[day]])) moved.push(day);
+  assert.deepStrictEqual(moved, [9, 13]);
+  assert.deepStrictEqual(shipped[s[13]], defaults[d[9]], 'Dec 9 has the door Dec 5 had');
+  for (let day = 1; day < 9; day++) for (const m of shipped[s[day]].more || []) assert.ok(!m.startsWith('sm-'), 'no snowman parts before the yard opens');
 });
 
 test('little animals sit round the tree skirt, ornaments hang on the branches', () => {

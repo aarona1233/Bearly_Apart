@@ -1136,7 +1136,7 @@ function demoAction(a) {
 }
 
 // ---------- the snowman yard (snowman.js; the game itself is in the window: yard.js) --------------
-// Opens with its calendar door (Dec 9). Finished snowmen go to the other app as "yard" messages; the demo has a yard
+// Opens with its calendar door (Dec 5). Finished snowmen go to the other app as "yard" messages; the demo has a yard
 // of its own (yard-demo.json) whose pretend partner sends one back.
 let realYard = null;
 let demoYard = null;
