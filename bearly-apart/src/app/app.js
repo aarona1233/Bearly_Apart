@@ -31,7 +31,7 @@ const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', mi
 // ---------- tabs ------------------------------------------------------------
 
 // Three tabs (Send, Rooms, Bears) plus the gear. Rooms and the gear each hold a few pages, picked in a second row.
-const GROUPS = { rooms: ['tree', 'yard', 'booth', 'draft'], gear: ['settings', 'check'] };
+const GROUPS = { rooms: ['tree', 'yard', 'fight', 'booth', 'draft'], gear: ['settings', 'check'] };
 const groupOf = (name) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(name)) || '';
 let lastRoom = '';
 // The rooms there are right now (each shows only in its season, or once unlocked).
@@ -62,6 +62,7 @@ function showTab(name) {
   else if (typeof boothLeft === 'function') boothLeft();
   if (typeof treeShown === 'function') treeShown(name === 'tree');
   if (typeof yardShown === 'function') yardShown(name === 'yard');
+  if (typeof fightShown === 'function') fightShown(name === 'fight');
 }
 for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 window.ba.onShowTab((tab) => {
@@ -177,6 +178,8 @@ function renderLive() {
   $('tree-tab').hidden = !live.tree?.tab;
   $('yard-tab').hidden = !live.yard?.tab;
   $('yard-dot').hidden = !live.yard?.needsMe;
+  $('fight-tab').hidden = !live.fight?.tab;
+  $('fight-dot').hidden = !live.fight?.needsMe;
   $('tree-dot').hidden = !live.tree?.needsMe;
   // Rooms shows when any room is open; its dot when any room is waiting for you.
   $('rooms-tab').hidden = !openRooms().length;
@@ -500,6 +503,9 @@ function renderCheck() {
   $('check-partner-label').textContent = `Also ask ${partner()}’s app how it’s doing`;
   $('their-log-title').textContent = `${partner()}’s app log`;
   if (!$('their-log-get').disabled) $('their-log-get').textContent = `Get ${partner()}’s log`;
+  $('link-test').hidden = !live?.tester;
+  if (!live?.tester) $('link-test-status').hidden = true;
+  if (!$('link-test').disabled) $('link-test').textContent = `Test the link with ${partner()}’s app`;
   $('check-run').disabled = !!c?.running;
   $('check-run').textContent = c?.running ? 'Checking…' : 'Run the check';
   if (!c?.at) {
@@ -538,6 +544,17 @@ $('their-log-get').addEventListener('click', async () => {
     $('their-log').textContent = r.text;
     $('their-log').scrollTop = $('their-log').scrollHeight; // newest at the bottom
   }
+});
+// Tester only: asks their app to make a direct link in a hidden window and times it (up to 30 seconds).
+$('link-test').addEventListener('click', async () => {
+  $('link-test').disabled = true;
+  $('link-test').textContent = 'Testing…';
+  $('link-test-status').hidden = false;
+  $('link-test-status').textContent = `Waiting for ${partner()}’s app…`;
+  const r = await window.ba.linkTest();
+  $('link-test').disabled = false;
+  $('link-test').textContent = `Test the link with ${partner()}’s app`;
+  $('link-test-status').textContent = r.text;
 });
 // Tester section: unlock with the code, then test candy games here or on their screen.
 $('tester-unlock').addEventListener('click', async () => {

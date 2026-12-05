@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { BONUS_GIFTS, isPartGift, partOf } = require('./snowman');
 
 const DOORS = 29;
-const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard'];
+const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard', 'fight'];
 const MORE = 3; // at most this many extras behind one door
 
 // What the doors hold until Aaron fills them in: the "27" locket on Nov 27, the tree lights on Nov 28, the star on
@@ -27,6 +27,12 @@ const SANTA_PARTS = { 'candy-cane': 'sm-red-nose', snowflake: 'sm-lights', snowm
 const YARD_DOOR = {
   instead: 'bell',
   door: { kind: 'yard', title: 'Snowman time ⛄', text: 'Snow fell overnight and it’s perfect for packing. Bubu and Dudu are waiting out in the yard!' },
+};
+// The snowball fight, the same way: it takes the place of the door that holds `instead`. Left null until it's set,
+// so the doors above stay exactly as they are.
+const FIGHT_DOOR = {
+  instead: 'plane',
+  door: { kind: 'fight', title: 'Snowball fight! ❄️', text: 'Bubu and Dudu built snow forts in the yard overnight, and the snowballs are piling up. Who throws first?' },
 };
 function dealDoors() {
   const doors = FIRST.map((item) => ({ kind: 'ornament', item, more: [] }));
@@ -42,7 +48,11 @@ function dealDoors() {
   // The bell's door opens the snowman yard; the bell and the gold bell come with it from Santa. It stays in the same
   // place in the list, so no other door moves. (In the shipped doors.dat it trades places with the door that lands on
   // Dec 5 for Aaron and Yimei, so the yard is Dec 5 for them; swapping two entries moves only those two days.)
-  return doors.map((d) => (d.item === YARD_DOOR.instead ? { ...YARD_DOOR.door, more: [d.item, ...d.more] } : d));
+  return doors.map((d) => {
+    if (d.item === YARD_DOOR.instead) return { ...YARD_DOOR.door, more: [d.item, ...d.more] };
+    if (FIGHT_DOOR.instead && d.item === FIGHT_DOOR.instead) return { ...FIGHT_DOOR.door, more: [d.item, ...d.more] };
+    return d;
+  });
 }
 const DEFAULT_CONTENTS = [
   { kind: 'ornament', item: 'locket', title: 'It’s the 27th 💝', text: 'Our day. The calendar starts here, and every door after this is one day closer to Christmas.', pin: 1 },
@@ -67,7 +77,7 @@ function cleanContents(list, ornaments = null) {
       if (typeof c.item !== 'string' || (ornaments && !ornaments.includes(c.item))) continue;
       d.item = c.item;
     }
-    if (c.kind === 'ornament' || c.kind === 'yard') {
+    if (c.kind === 'ornament' || c.kind === 'yard' || c.kind === 'fight') {
       // Santa's extras: known ones (ornaments, animals, snowman parts), each once, not the door's own.
       const known = (m) => typeof m === 'string' && m !== d.item && (isPartGift(m) || !ornaments || ornaments.includes(m));
       const more = [...new Set(Array.isArray(c.more) ? c.more : [])].filter(known).slice(0, MORE);
@@ -163,10 +173,16 @@ function yardDay(contents, byDay) {
   return 0;
 }
 
+// The day the snowball fight is behind (0 if no door has it).
+function fightDay(contents, byDay) {
+  for (let d = 1; d <= DOORS; d++) if (contents[byDay[d]]?.kind === 'fight') return d;
+  return 0;
+}
+
 // The day the tree lights are behind (0 if no door has them).
 function lightsDay(contents, byDay) {
   for (let d = 1; d <= DOORS; d++) if (contents[byDay[d]]?.kind === 'lights') return d;
   return 0;
 }
 
-module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, BONUS_GIFTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, partsFrom, lightsDay, yardDay };
+module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, FIGHT_DOOR, BONUS_GIFTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, partsFrom, lightsDay, yardDay, fightDay };

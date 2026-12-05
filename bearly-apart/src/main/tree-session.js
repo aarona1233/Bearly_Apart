@@ -123,6 +123,7 @@ class TreeSession {
     }
     if (c.more?.length) out.more = c.more.map((m) => this.gift(m));
     if (c.kind === 'yard' && !out.title) out.title = 'Snowman time ⛄';
+    if (c.kind === 'fight' && !out.title) out.title = 'Snowball fight! ❄️';
     if (c.kind === 'snow' && !out.title) out.title = 'A snow day ❄️';
     if (c.kind === 'lights' && !out.title) out.title = 'The tree lights ✨';
     return out;
@@ -132,6 +133,13 @@ class TreeSession {
   yardOpen(person = this.me()) {
     const { contents, byDay } = this.calendar();
     const d = A.yardDay(contents, byDay);
+    return !!d && !!this.cur().opened?.[person]?.[d];
+  }
+
+  // The snowball fight: open once this person has opened its door.
+  fightOpen(person = this.me()) {
+    const { contents, byDay } = this.calendar();
+    const d = A.fightDay(contents, byDay);
     return !!d && !!this.cur().opened?.[person]?.[d];
   }
 

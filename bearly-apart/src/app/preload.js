@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('ba', {
   check: (opts) => ipcRenderer.invoke('app:check', opts),
   checkReport: () => ipcRenderer.invoke('app:check-report'),
   theirLog: () => ipcRenderer.invoke('app:their-log'),
+  linkTest: () => ipcRenderer.invoke('app:link-test'),
   testerUnlock: (code) => ipcRenderer.invoke('app:tester-unlock', code),
   testerLock: () => ipcRenderer.invoke('app:tester-lock'),
   candyDismiss: () => ipcRenderer.invoke('app:candy-dismiss'),
@@ -41,4 +42,8 @@ contextBridge.exposeInMainWorld('ba', {
   yard: (action) => ipcRenderer.invoke('app:yard', action),
   yardGet: () => ipcRenderer.invoke('app:yard-get'),
   onYard: (fn) => ipcRenderer.on('yard', (_, view) => fn(view)),
+  fight: (action) => ipcRenderer.invoke('app:fight', action),
+  fightGet: () => ipcRenderer.invoke('app:fight-get'),
+  onFight: (fn) => ipcRenderer.on('fight', (_, view) => fn(view)),
+  onFightSignal: (fn) => ipcRenderer.on('fight-signal', (_, sig) => fn(sig)),
 });

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="booth.css" />
     <link rel="stylesheet" href="tree.css" />
     <link rel="stylesheet" href="yard.css" />
+    <link rel="stylesheet" href="fight.css" />
   </head>
   <body>
     <header class="top">
@@ -42,6 +43,7 @@
     <nav class="subtabs" data-group="rooms" hidden>
       <button data-tab="tree" id="tree-tab" hidden>🎄 Christmas<span class="tab-dot" id="tree-dot" hidden></span></button>
       <button data-tab="yard" id="yard-tab" hidden>⛄ Snowman<span class="tab-dot" id="yard-dot" hidden></span></button>
+      <button data-tab="fight" id="fight-tab" hidden>❄️ Fight<span class="tab-dot" id="fight-dot" hidden></span></button>
       <button data-tab="booth" id="booth-tab" hidden>📸 Booth<span class="tab-dot" id="booth-dot" hidden></span></button>
       <button data-tab="draft" id="draft-tab" hidden>🎲 Draft<span class="tab-dot" id="draft-dot" hidden></span></button>
     </nav>
@@ -222,6 +224,7 @@
       <section data-page="booth"><div id="booth-root"></div></section>
       <section data-page="tree"><div id="tree-root"></div></section>
       <section data-page="yard"><div id="yard-root"></div></section>
+      <section data-page="fight"><div id="fight-root"></div></section>
 
       <section data-page="animations">
         <div class="card demo-card">
@@ -260,7 +263,9 @@
           <div class="actions">
             <button class="ghost" id="their-log-get">Get their log</button>
             <button class="ghost" id="their-log-copy" hidden>Copy it</button>
+            <button class="ghost" id="link-test" hidden>Test the direct link</button>
           </div>
+          <p class="hint" id="link-test-status" hidden></p>
           <p class="hint" id="their-log-status"></p>
           <pre class="logbox" id="their-log" hidden></pre>
         </div>
@@ -438,5 +443,12 @@
     <script src="snow-physics.js"></script>
     <script src="snow-art.js"></script>
     <script src="yard.js"></script>
+    <script src="fight-art.js"></script>
+    <script src="fight-rules.js"></script>
+    <script src="fight-bot.js"></script>
+    <script src="fight-link.js"></script>
+    <script src="fight-draw.js"></script>
+    <script src="fight-game.js"></script>
+    <script src="fight.js"></script>
   </body>
 </html>

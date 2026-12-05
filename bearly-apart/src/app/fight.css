@@ -1,0 +1,120 @@
+/* The Fight tab (fight.js): the yard the fight happens in, the card over it (the lobby or the result) and the keys
+   under it. In a narrow window the card moves under the yard, where it has room. */
+.fight-card {
+  padding: 14px 14px 12px;
+}
+.fight-head h2 {
+  margin: 0 0 2px;
+}
+.fight-head .hint {
+  margin: 0 0 10px;
+  min-height: 1.3em;
+}
+.fight-wrap {
+  position: relative;
+}
+.fight-stage {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  background: #dfeefa;
+  touch-action: none;
+  user-select: none;
+}
+.fight-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  touch-action: none;
+}
+.fight-ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  pointer-events: none;
+}
+.fight-pop {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 360px;
+  padding: 14px 18px;
+  text-align: center;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--outline);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 var(--drop);
+}
+.fight-pop h2 {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+.fight-pop .hint.fine {
+  margin: 4px 0 0;
+}
+.fight-ask {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+.fight-counts {
+  justify-content: center;
+}
+.fight-custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.fight-custom input {
+  width: 72px;
+  padding: 5px 8px;
+  text-align: center;
+}
+.fight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.fight-score {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.fight-keys {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.fight-keys b {
+  color: var(--ink);
+}
+.fight-keys kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 5px;
+  border: 1.5px solid var(--outline);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+@media (max-width: 500px) {
+  .fight-ui {
+    position: static;
+    padding: 10px 0 0;
+  }
+  .fight-pop {
+    max-width: none;
+  }
+}

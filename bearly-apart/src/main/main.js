@@ -12,6 +12,8 @@ const { Catalog, parseFriendScores } = require('./draft');
 const { DraftSession } = require('./draft-session');
 const { askOllama, judgeFileHtml } = require('./draft-judge');
 const { BoothSession } = require('./booth-session');
+const { FightSession } = require('./fight-session');
+const { runProbe } = require('./link-probe');
 const { localDate } = require('./booth');
 const { TreeSession } = require('./tree-session');
 const advent = require('./advent');
@@ -93,7 +95,7 @@ log.setFile(path.join(app.getPath('userData'), 'bearly-apart.log'));
 // An unexpected error in the background part goes into the log instead of a crash dialog: the app keeps going.
 process.on('uncaughtException', (err) => log('[crash] uncaught error:', err));
 process.on('unhandledRejection', (err) => log('[crash] unhandled promise:', err));
-let stores, relay, imessage, guard, player, brain, overlay, ui, updater, draftGame, booth, tree;
+let stores, relay, imessage, guard, player, brain, overlay, ui, updater, draftGame, booth, fight, tree;
 const activity = new Activity();
 let scenes = {};
 let justUpdated = false; // a newer version than last time, on an already set-up install
@@ -112,9 +114,9 @@ function userAssetsDir() {
 }
 
 function resolveAsset(name) {
-  // The booth's, the tree's (and its picture ornaments in tree/items), the snowman yard's and the draft game's
-  // pictures keep to folders of their own.
-  const [, folder, file] = name.match(/^(booth|tree|yard)\/((?:items\/)?[\w.-]+)$/) || [];
+  // The booth's, the tree's (and its picture ornaments in tree/items), the snowman yard's, the snowball fight's and
+  // the draft game's pictures keep to folders of their own.
+  const [, folder, file] = name.match(/^(booth|tree|yard|fight)\/((?:items\/)?[\w.-]+)$/) || [];
   if (file) {
     const p = path.join(BUNDLED_ASSETS, folder, file);
     return fs.existsSync(p) ? p : null;
@@ -328,6 +330,7 @@ function liveState() {
     booth: booth ? { tab: booth.canShoot() || booth.view().sessions.some((s) => s.status === 'done'), open: booth.isOpen(), needsMe: booth.needsMe() } : null,
     tree: tree ? { tab: tree.visible(), needsMe: treeNeedsMe() } : null,
     yard: { tab: yardIsOpen(), needsMe: yardIsOpen() && !!yardSession()?.unseen() },
+    fight: { tab: fightIsOpen(), needsMe: fightIsOpen() && !tree?.demo && !!fight?.view().needsMe },
     activity: activity.items,
   };
 }
@@ -906,6 +909,88 @@ function startBooth() {
   });
 }
 
+// ---------- the link test (a hidden window makes a direct link with their app; nothing shows on their side) ----------
+
+const probeAnswers = new Map(); // pid -> resolve for the answer we're waiting on
+let linkTesting = false;
+let guestProbing = false; // one hidden answering window at a time
+
+function handleProbe(p) {
+  if (p.kind === 'probe-answer') return probeAnswers.get(p.pid)?.(p.sdp);
+  if (p.kind !== 'probe' || !p.sdp) return;
+  if (guestProbing) return log('[fight] ignored a link test: one is already running');
+  guestProbing = true;
+  log('[fight] answered a link test');
+  runProbe({ role: 'guest', sdp: p.sdp, onSdp: (sdp) => fight.probeAnswer({ pid: p.pid, sdp }) })
+    .then((r) => { if (!r.ok) log(`[fight] link test (answering) failed: ${r.error}`); })
+    .catch((err) => log(`[fight] link test (answering) failed: ${err.message}`))
+    .finally(() => { guestProbing = false; });
+}
+
+const KIND_TEXT = { host: 'on the same network (host)', srflx: 'across the internet (srflx)', prflx: 'across the internet (prflx)', relay: 'through a relay (relay)' };
+
+async function runLinkTest() {
+  if (!cfg().partner.id) return { ok: false, text: 'Not paired yet.' };
+  if (!relay.connected) return { ok: false, text: 'This app isn’t connected to the relay right now; try again in a minute.' };
+  if (!fight) return { ok: false, text: 'The fight isn’t ready yet; try again in a minute.' };
+  if (linkTesting) return { ok: false, text: 'A link test is already running.' };
+  linkTesting = true;
+  const pid = newNonce();
+  let r;
+  try {
+    const answer = new Promise((resolve) => probeAnswers.set(pid, resolve));
+    r = await runProbe({ role: 'host', onSdp: (sdp) => fight.probe({ pid, sdp }), onAnswer: answer });
+  } catch (err) {
+    r = { ok: false, error: err.message };
+  } finally {
+    probeAnswers.delete(pid);
+    linkTesting = false;
+  }
+  let text;
+  if (r.ok) {
+    const rtt = typeof r.rttMs === 'number' ? `, round trip ${r.rttMs < 10 ? r.rttMs.toFixed(1) : Math.round(r.rttMs)} ms` : '';
+    text = `Connected directly ${KIND_TEXT[r.kind] || `(${r.kind})`}${rtt}`;
+  } else if (r.error === 'no-answer') {
+    text = `${partnerName()}’s app didn’t answer within 30 seconds: it may be closed, asleep or not updated yet`;
+  } else {
+    text = `Couldn’t connect: ${r.error}`;
+  }
+  log(`[fight] link test: ${text}${r.ok ? ` (${r.kind}, opened in ${r.ms} ms)` : ''}`);
+  return { ok: !!r.ok, text };
+}
+
+// ---------- the snowball fight (fight-session.js; the game itself is in the window, over WebRTC) ---------
+
+function startFight() {
+  const store = new JsonFile(path.join(app.getPath('userData'), 'fight.json'), {});
+  fight = new FightSession({
+    config: cfg,
+    publish: (status, text) => brain.send('fight', { text, status }),
+    device: st().deviceId,
+    load: () => store.data,
+    save: (d) => store.set(d),
+    notify: notifyFight,
+    onChange: () => {
+      ui?.sendFight();
+      ui?.refresh();
+    },
+    onSignal: (sig) => ui?.sendFightSignal(sig),
+    onProbe: handleProbe,
+    // The fight door is the real tree's, not the demo's.
+    doors: () => ({ mine: !!realTree?.fightOpen(), theirs: !!realTree?.fightOpen(cfg().partner.id) }),
+    log,
+  });
+}
+
+let fightNotification = null;
+function notifyFight(body) {
+  if (ui?.win && !ui.win.isDestroyed() && ui.win.isFocused()) return;
+  if (!Notification.isSupported()) return;
+  fightNotification = new Notification({ title: '❄️ Snowball fight', body, silent: inRange(cfg().quietHours) || st().snoozedUntil > Date.now() });
+  fightNotification.on('click', () => ui.openWindow('fight'));
+  fightNotification.show();
+}
+
 // Only files on the relay's own server: the link comes in a message, so it isn't trusted further than that.
 async function downloadAttachment(url) {
   const relayOrigin = new URL(cfg().relay.server).origin;
@@ -1015,10 +1100,12 @@ function makeTree({ file, demo = false }) {
       if (!demo) activity.add({ dir: 'out', text: `🎁 You opened door ${doorLabel(r.day)}${r.title ? `: ${r.title}` : ''}${santa}` });
       if (r.kind === 'snow') play({ scene: 'snow-day', priority: 5, label: '❄️ a snow day', vars: brain.vars() });
       if (r.kind === 'yard' && !demo) activity.add({ dir: 'out', text: '⛄ The snowman yard is open (Rooms → Snowman)' });
+      if (r.kind === 'fight' && !demo) activity.add({ dir: 'out', text: '❄️ The snowball fight is open (Rooms → Fight)' });
     },
     onChange: () => {
       ui?.sendTree();
       ui?.sendYard();
+      ui?.sendFight();
       ui?.refresh();
     },
     onHang: (h) => {
@@ -1073,6 +1160,7 @@ function setTreeDemo(on) {
   log(`[tree] demo ${on ? 'on' : 'off'}`);
   ui?.sendTree();
   ui?.sendYard();
+  ui?.sendFight();
   ui?.refresh();
 }
 
@@ -1209,6 +1297,50 @@ async function yardAction(a) {
     return r;
   }
   return { ok: false, error: 'unknown action' };
+}
+
+// ---------- the snowball fight's door ----------
+// Its day comes from the tree's calendar (tree.fightOpen). In the Christmas demo only Practice works: the window
+// plays against the bot and nothing reaches the relay.
+const fightIsOpen = () => !!tree && (tree.isUp() || !!tree.demo) && !!tree.fightOpen();
+
+function fightView() {
+  const open = fightIsOpen();
+  return { open, demo: !!tree?.demo, ...(fight ? fight.view() : {}) };
+}
+
+async function fightAction(a) {
+  if (!fight || !fightIsOpen()) return { ok: false, error: 'The snowball fight isn’t open yet.' };
+  if (tree.demo) return a?.type === 'leave' ? fight.leave(a.fid) : { ok: false, error: 'The demo is practice only.' };
+  switch (a?.type) {
+    case 'invite': {
+      const r = await fight.invite(a.count);
+      if (r.ok) activity.add({ dir: 'out', text: `❄️ You asked ${partnerName()} for a snowball fight` });
+      return r;
+    }
+    case 'join':
+      return fight.join();
+    case 'decline':
+      return fight.decline();
+    case 'cancel':
+      return fight.cancel(a.fid);
+    case 'leave':
+      return fight.leave(a.fid);
+    case 'signal':
+      return fight.signal(a);
+    case 'result':
+      return fight.result(a);
+    default:
+      return { ok: false, error: 'unknown action' };
+  }
+}
+
+// The window closed: an invite nobody answered is withdrawn, a fight in progress is left.
+function fightWindowClosed() {
+  const v = fight?.view();
+  if (!v) return;
+  if (v.status === 'inviting') fight.cancel();
+  else if (v.status === 'joined') fight.leave(v.fid);
 }
 
 // What the delivery scene says about one ornament ("hung a 🔔 bell on") or little animal ("put a 🐧 penguin by").
@@ -1487,11 +1619,18 @@ app.whenReady().then(() => {
   };
   startDraftGame();
   startBooth();
+  startFight();
   startTree();
   relay.on('event', (ev) => {
     if (ev.type === 'booth') {
       if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
       return booth.onEvent(ev);
+    }
+    // Snowball fight messages (invites, joins, connection offers, results) are the session's business alone.
+    if (ev.type === 'fight') {
+      if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
+      if (ev.from === cfg().partner.id && ev.status === 'invite') brain.heard(ev);
+      return fight.onEvent(ev);
     }
     // A snowman from them (or their app saying it got mine).
     if (ev.type === 'yard') {
@@ -1562,7 +1701,7 @@ app.whenReady().then(() => {
     pairingCode: () => encodePairing(cfg()),
     linkCode: () => encodeLink(cfg()),
     deviceName: DEVICE_NAME,
-    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, logFile: () => log.file() },
+    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, runLinkTest, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, fightAction, fightView, fightWindowClosed, logFile: () => log.file() },
   });
   activity.on('change', () => ui.refresh());
   ui.start();
@@ -1598,6 +1737,7 @@ app.whenReady().then(() => {
   setInterval(holidayTick, 30_000);
   setInterval(boothTick, 30_000);
   setInterval(treeTick, 30_000);
+  setInterval(() => fight.tick(), 30_000);
   setTimeout(holidayTick, 5_000);
 
   justUpdated = cfg().setupDone && st().lastVersion !== app.getVersion();

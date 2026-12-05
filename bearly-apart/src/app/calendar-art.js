@@ -428,6 +428,55 @@ const CalendarArt = (() => {
     parts: [['scarf-red', 0, -236, 0, 0.8, 2], ['eye-coal', -13, -286, 0, 0.9, 2], ['eye-coal', 13, -286, 0, 0.9, 2], ['carrot', 1, -274, 0.1, 0.8, 2], ['button-red', 0, -196, 0, 1, 1], ['button-red', 0, -166, 0, 1, 1], ['top-hat', 0, -312, 0, 0.8, 2]],
   };
 
+  // The snowball fight door's picture: a snow-fort mound (the fight's own, with block seams) and three snowballs piled in front.
+  function fightIcon(ctx, x, y, size) {
+    const base = y + size * 0.42;
+    const w = size * 0.84;
+    const h = size * 0.5;
+    const p = new Path2D();
+    p.moveTo(x - w / 2 - 3, base + 2);
+    for (let i = 0; i <= 30; i++) {
+      const u = -1 + (2 * i) / 30;
+      p.lineTo(x + (u * w) / 2, base - h * Math.sqrt(Math.max(0, 1 - u * u)));
+    }
+    p.lineTo(x + w / 2 + 3, base + 2);
+    p.closePath();
+    ctx.save();
+    const g = ctx.createLinearGradient(0, base - h, 0, base);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#d6e3f1');
+    ctx.fillStyle = g;
+    ctx.fill(p);
+    ctx.save();
+    ctx.clip(p);
+    ctx.strokeStyle = 'rgba(140,165,195,0.6)';
+    ctx.lineWidth = Math.max(1.5, size / 70);
+    const rowH = h / 3.2;
+    const colW = w / 4;
+    for (let row = 0; row < 3; row++) {
+      const ry = base - 2 - row * rowH;
+      ctx.beginPath();
+      ctx.moveTo(x - w, ry);
+      ctx.lineTo(x + w, ry);
+      for (let j = -3; j <= 3; j++) {
+        const sx = x + j * colW + (row % 2) * (colW / 2);
+        ctx.moveTo(sx, ry);
+        ctx.lineTo(sx, ry - rowH);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.lineWidth = Math.max(2, size / 50);
+    ctx.strokeStyle = '#9fb3ca';
+    ctx.stroke(p);
+    ctx.restore();
+    // three snowballs: two on the ground, one on top
+    const r = size * 0.1;
+    SnowArt.drawBall(ctx, x - r * 1.05, base - r * 0.2, r, 0, null, 3, { lit: true });
+    SnowArt.drawBall(ctx, x + r * 1.05, base - r * 0.2, r, 0, null, 5, { lit: true });
+    SnowArt.drawBall(ctx, x, base - r * 1.75, r, 0, null, 7, { lit: true });
+  }
+
   // What Santa brought, as an icon: an ornament (or animal) or a snowman part.
   const extraIcon = (m) => (m.part ? { kind: 'part', item: m.part } : { kind: 'ornament', item: m.item, c: m.c });
 
@@ -436,6 +485,7 @@ const CalendarArt = (() => {
     if (r.kind === 'ornament' && r.item) return TreeArt.drawOrnament(ctx, r.item, r.c || 0, x, y - size * 0.5, size * 1.05);
     if (r.kind === 'part' && typeof SnowArt !== 'undefined') return SnowArt.icon(ctx, r.item, x, y, size);
     if (r.kind === 'yard' && typeof SnowArt !== 'undefined') return SnowArt.drawRecipe(ctx, YARD_ICON, x, y + size * 0.47, size / 400, { lit: true });
+    if (r.kind === 'fight' && typeof SnowArt !== 'undefined') return fightIcon(ctx, x, y, size);
     if (r.kind === 'star') return TreeArt.drawOrnament(ctx, 'star', 0, x, y - size * 0.5, size);
     if (r.kind === 'snow') return TreeArt.drawOrnament(ctx, 'snowflake', 0, x, y - size * 0.46, size * 0.95);
     if (r.kind === 'lights') return lightString(ctx, x, y, size);

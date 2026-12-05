@@ -96,6 +96,14 @@ class UI {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('yard', this.actions.yardView());
   }
 
+  sendFight() {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('fight', this.actions.fightView());
+  }
+
+  sendFightSignal(sig) {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('fight-signal', sig);
+  }
+
   sendBoothNote(text) {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('booth-note', text);
   }
@@ -130,6 +138,7 @@ class UI {
     if (IS_MAC) app.dock?.show();
     this.win.on('closed', () => {
       this.win = null;
+      this.actions.fightWindowClosed();
       if (IS_MAC) app.dock?.hide();
     });
   }
@@ -308,6 +317,7 @@ class UI {
     });
     ipcMain.handle('app:check-report', () => actions.checkReport());
     ipcMain.handle('app:their-log', () => actions.fetchPartnerLog());
+    ipcMain.handle('app:link-test', () => (this.stores.state.data.testerUnlocked ? actions.runLinkTest() : { ok: false, text: 'Tester only.' }));
     ipcMain.handle('app:tester-unlock', (_, code) => actions.unlockTester(code));
     ipcMain.handle('app:tester-lock', () => actions.lockTester());
     ipcMain.handle('app:candy-dismiss', () => actions.dismissCandyRecap());
@@ -321,6 +331,8 @@ class UI {
     ipcMain.handle('app:tree-get', () => actions.treeView());
     ipcMain.handle('app:yard', (_, action) => actions.yardAction(action));
     ipcMain.handle('app:yard-get', () => actions.yardView());
+    ipcMain.handle('app:fight', (_, action) => actions.fightAction(action));
+    ipcMain.handle('app:fight-get', () => actions.fightView());
     ipcMain.handle('app:tester-candy', (_, where) => actions.testCandy(where === 'there' ? 'there' : 'here'));
     // From the overlay: someone clicked a bear.
     ipcMain.on('poke-back', () => actions.sendEvent('poke'));

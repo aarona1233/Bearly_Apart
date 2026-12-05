@@ -209,7 +209,7 @@ function world() {
         for (const c of w.computers) if (c.online) c.session.onEvent(e);
       }
     },
-    computer(id, device, partner, character, { tester = false, testDay = 0 } = {}) {
+    computer(id, device, partner, character, { tester = false, testDay = 0, doors = TEST_DOORS } = {}) {
       const names = { aaron: 'Aaron', yimei: 'Yimei' };
       const c = { online: true, file: {}, hangs: [], stars: 0, asks: 0, invites: 0, published: [] };
       c.session = new TreeSession({
@@ -226,7 +226,7 @@ function world() {
         },
         load: () => c.file,
         save: (d) => (c.file = structuredClone(d)),
-        doors: () => TEST_DOORS,
+        doors: () => doors,
         onOpen: (r) => (c.opens = [...(c.opens || []), r]),
         onHang: (h) => c.hangs.push(h),
         onStar: () => c.stars++,
@@ -325,6 +325,11 @@ test('the shipped doors: the snowman yard is Dec 5 for Aaron and Yimei, every ot
   for (let day = 1; day <= 29; day++) if (JSON.stringify(shipped[s[day]]) !== JSON.stringify(defaults[d[day]])) moved.push(day);
   assert.deepStrictEqual(moved, [9, 13]);
   assert.deepStrictEqual(shipped[s[13]], defaults[d[9]], 'Dec 9 has the door Dec 5 had');
+  // the snowball fight took over one ornament door in place (no other door moved), on a day still to come
+  const fd = A.fightDay(shipped, s);
+  assert.ok(fd > 9, 'the fight door comes after the yard’s');
+  assert.strictEqual(fd, A.fightDay(defaults, d));
+  assert.strictEqual(shipped[s[fd]].more[0], A.FIGHT_DOOR.instead);
   for (let day = 1; day < 9; day++) for (const m of shipped[s[day]].more || []) assert.ok(!m.startsWith('sm-'), 'no snowman parts before the yard opens');
 });
 
@@ -527,4 +532,39 @@ test('two apps: the star on Christmas Eve, and catching up after being offline',
   assert.strictEqual(a.stars, 1);
   assert.strictEqual(y.stars, 1);
   assert.ok(a.session.view().trees.every((t) => t.star));
+});
+
+test('a fight door: kept by cleanContents with its Santa extras, found by fightDay, opened per person', async () => {
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const [f] = A.cleanContents([{ kind: 'fight', more: ['bell', 'goose'] }], kinds);
+  assert.strictEqual(f.kind, 'fight');
+  assert.deepStrictEqual(f.more, ['bell', 'goose']);
+  const withFight = A.cleanContents([{ kind: 'fight' }], kinds);
+  assert.ok(A.fightDay(withFight, A.order(withFight, A.seedFor(['aaron', 'yimei'], 2026))) > 0);
+  // the default doors: the fight takes over one ornament door in place, and that ornament comes with it from Santa
+  const defaults = A.cleanContents(A.DEFAULT_CONTENTS, kinds);
+  const byDay = A.order(defaults, A.seedFor(['aaron', 'yimei'], 2026));
+  const fd = A.fightDay(defaults, byDay);
+  assert.ok(fd > 0, 'the default doors have a fight door');
+  assert.strictEqual(defaults[byDay[fd]].more[0], A.FIGHT_DOOR.instead);
+  assert.ok(!defaults.some((c) => c.kind === 'ornament' && c.item === A.FIGHT_DOOR.instead), 'its ornament isn’t behind a second door');
+  // a test-world door
+  const doors = TEST_DOORS.map((c, i) => (i === 5 ? { kind: 'fight', pin: 6 } : c));
+  const w = world();
+  const a = w.computer('aaron', 'pc', 'yimei', 'brown', { tester: true, testDay: 6, doors });
+  const y = w.computer('yimei', 'mac', 'aaron', 'cream', { tester: true, testDay: 6, doors });
+  await openDoors(w, a, 5);
+  await openDoors(w, y, 5);
+  assert.strictEqual(a.session.fightOpen('aaron'), false);
+  const r = await a.session.act({ type: 'open', day: 6 });
+  assert.ok(r.ok, r.error);
+  w.deliver();
+  assert.strictEqual(a.session.reward(6).title, 'Snowball fight! ❄️');
+  assert.strictEqual(a.session.fightOpen('aaron'), true);
+  assert.strictEqual(a.session.fightOpen('yimei'), false, 'Yimei hasn’t opened hers');
+  assert.strictEqual(y.session.fightOpen('yimei'), false);
+  assert.ok((await y.session.act({ type: 'open', day: 6 })).ok);
+  w.deliver();
+  assert.strictEqual(y.session.fightOpen('yimei'), true);
+  assert.strictEqual(a.session.fightOpen('yimei'), true);
 });
