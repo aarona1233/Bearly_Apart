@@ -46,4 +46,9 @@ contextBridge.exposeInMainWorld('ba', {
   fightGet: () => ipcRenderer.invoke('app:fight-get'),
   onFight: (fn) => ipcRenderer.on('fight', (_, view) => fn(view)),
   onFightSignal: (fn) => ipcRenderer.on('fight-signal', (_, sig) => fn(sig)),
+  kitchen: (action) => ipcRenderer.invoke('app:kitchen', action),
+  kitchenGet: () => ipcRenderer.invoke('app:kitchen-get'),
+  kitchenOpen: () => ipcRenderer.invoke('app:kitchen-open'),
+  onKitchen: (fn) => ipcRenderer.on('kitchen', (_, view) => fn(view)),
+  onKitchenSignal: (fn) => ipcRenderer.on('kitchen-signal', (_, sig) => fn(sig)),
 });

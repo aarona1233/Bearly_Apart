@@ -124,6 +124,7 @@ class TreeSession {
     if (c.more?.length) out.more = c.more.map((m) => this.gift(m));
     if (c.kind === 'yard' && !out.title) out.title = 'Snowman time ⛄';
     if (c.kind === 'fight' && !out.title) out.title = 'Snowball fight! ❄️';
+    if (c.kind === 'kitchen' && !out.title) out.title = 'Cookie kitchen! 🍪';
     if (c.kind === 'snow' && !out.title) out.title = 'A snow day ❄️';
     if (c.kind === 'lights' && !out.title) out.title = 'The tree lights ✨';
     return out;
@@ -140,6 +141,13 @@ class TreeSession {
   fightOpen(person = this.me()) {
     const { contents, byDay } = this.calendar();
     const d = A.fightDay(contents, byDay);
+    return !!d && !!this.cur().opened?.[person]?.[d];
+  }
+
+  // The cookie kitchen: open once this person has opened its door (main remembers it past the season).
+  kitchenOpen(person = this.me()) {
+    const { contents, byDay } = this.calendar();
+    const d = A.kitchenDay(contents, byDay);
     return !!d && !!this.cur().opened?.[person]?.[d];
   }
 

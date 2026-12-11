@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { BONUS_GIFTS, isPartGift, partOf } = require('./snowman');
 
 const DOORS = 29;
-const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard', 'fight'];
+const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard', 'fight', 'kitchen'];
 const MORE = 3; // at most this many extras behind one door
 
 // What the doors hold until Aaron fills them in: the "27" locket on Nov 27, the tree lights on Nov 28, the star on
@@ -34,6 +34,12 @@ const FIGHT_DOOR = {
   instead: 'plane',
   door: { kind: 'fight', title: 'Snowball fight! ❄️', text: 'Bubu and Dudu built snow forts in the yard overnight, and the snowballs are piling up. Who throws first?' },
 };
+// The cookie kitchen, the same way again. `instead` was picked for the release by tools/place-kitchen-door.js,
+// which prints only the ornament to put here, never the day.
+const KITCHEN_DOOR = {
+  instead: 'stocking',
+  door: { kind: 'kitchen', title: 'Cookie kitchen! 🍪', text: 'A customer came by with a cookie order, and Bubu and Dudu both ran for the kitchen. Whose box will win?' },
+};
 function dealDoors() {
   const doors = FIRST.map((item) => ({ kind: 'ornament', item, more: [] }));
   // first round: an animal or a decoration on every door, the animals spread out; second round: the rest
@@ -51,6 +57,7 @@ function dealDoors() {
   return doors.map((d) => {
     if (d.item === YARD_DOOR.instead) return { ...YARD_DOOR.door, more: [d.item, ...d.more] };
     if (FIGHT_DOOR.instead && d.item === FIGHT_DOOR.instead) return { ...FIGHT_DOOR.door, more: [d.item, ...d.more] };
+    if (KITCHEN_DOOR.instead && d.item === KITCHEN_DOOR.instead) return { ...KITCHEN_DOOR.door, more: [d.item, ...d.more] };
     return d;
   });
 }
@@ -77,7 +84,7 @@ function cleanContents(list, ornaments = null) {
       if (typeof c.item !== 'string' || (ornaments && !ornaments.includes(c.item))) continue;
       d.item = c.item;
     }
-    if (c.kind === 'ornament' || c.kind === 'yard' || c.kind === 'fight') {
+    if (c.kind === 'ornament' || c.kind === 'yard' || c.kind === 'fight' || c.kind === 'kitchen') {
       // Santa's extras: known ones (ornaments, animals, snowman parts), each once, not the door's own.
       const known = (m) => typeof m === 'string' && m !== d.item && (isPartGift(m) || !ornaments || ornaments.includes(m));
       const more = [...new Set(Array.isArray(c.more) ? c.more : [])].filter(known).slice(0, MORE);
@@ -179,10 +186,39 @@ function fightDay(contents, byDay) {
   return 0;
 }
 
+// The day the cookie kitchen is behind (0 if no door has it).
+function kitchenDay(contents, byDay) {
+  for (let d = 1; d <= DOORS; d++) if (contents[byDay[d]]?.kind === 'kitchen') return d;
+  return 0;
+}
+
+// Where the kitchen door goes at release (tools/place-kitchen-door.js): the first ornament door at least KITCHEN_GAP
+// days after `release` (a season day) that isn't the fight's door, a pinned door or one of `avoid` (doors moved by
+// hand), and has room for its ornament as one more extra. Never Christmas Eve or Christmas Day. 0 when none fits.
+const KITCHEN_GAP = 3;
+const CHRISTMAS_EVE = 28;
+function pickKitchenDay(contents, byDay, release, avoid = []) {
+  const fight = fightDay(contents, byDay);
+  for (let d = Math.max(1, release + KITCHEN_GAP); d < CHRISTMAS_EVE; d++) {
+    if (d === fight || avoid.includes(d)) continue;
+    const c = contents[byDay[d]];
+    if (c?.kind === 'ornament' && !c.pin && (c.more || []).length < MORE) return d;
+  }
+  return 0;
+}
+
+// The contents with the ornament door at `index` turned into the kitchen door in place (nothing else moves); its
+// ornament comes first among Santa's extras.
+function withKitchenDoor(contents, index) {
+  const c = contents[index];
+  if (c?.kind !== 'ornament') throw new Error('the kitchen door can only take over an ornament door');
+  return contents.map((x, i) => (i === index ? { ...KITCHEN_DOOR.door, more: [c.item, ...(c.more || [])] } : x));
+}
+
 // The day the tree lights are behind (0 if no door has them).
 function lightsDay(contents, byDay) {
   for (let d = 1; d <= DOORS; d++) if (contents[byDay[d]]?.kind === 'lights') return d;
   return 0;
 }
 
-module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, FIGHT_DOOR, BONUS_GIFTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, partsFrom, lightsDay, yardDay, fightDay };
+module.exports = { DOORS, KINDS, MORE, DEFAULT_CONTENTS, FIGHT_DOOR, KITCHEN_DOOR, KITCHEN_GAP, BONUS_GIFTS, cleanContents, encode, decode, order, seedFor, ornamentsFrom, partsFrom, lightsDay, yardDay, fightDay, kitchenDay, pickKitchenDay, withKitchenDoor };

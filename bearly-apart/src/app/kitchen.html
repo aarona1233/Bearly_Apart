@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src ba: data:; media-src ba:" />
+    <title>Cookie kitchen</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="tree.css" />
+    <link rel="stylesheet" href="kitchen.css" />
+  </head>
+  <!-- The cookie kitchen's own window (ui.js openKitchen): only the kitchen, the whole window. -->
+  <body class="kitchen-window">
+    <section data-page="kitchen" class="on"><div id="kitchen-root"></div></section>
+    <div class="toast" id="toast"></div>
+    <script src="kitchen-window.js"></script>
+    <script src="fight-link.js"></script>
+    <script src="cookie-shapes.js"></script>
+    <script src="cookie-art.js"></script>
+    <script src="kitchen-rules.js"></script>
+    <script src="kitchen-match.js"></script>
+    <script src="kitchen-game.js"></script>
+    <script src="kitchen.js"></script>
+  </body>
+</html>

@@ -13,6 +13,8 @@ const { DraftSession } = require('./draft-session');
 const { askOllama, judgeFileHtml } = require('./draft-judge');
 const { BoothSession } = require('./booth-session');
 const { FightSession } = require('./fight-session');
+const { KitchenSession } = require('./kitchen-session');
+const kitchenJudge = require('./kitchen-judge');
 const { runProbe } = require('./link-probe');
 const { localDate } = require('./booth');
 const { TreeSession } = require('./tree-session');
@@ -95,7 +97,7 @@ log.setFile(path.join(app.getPath('userData'), 'bearly-apart.log'));
 // An unexpected error in the background part goes into the log instead of a crash dialog: the app keeps going.
 process.on('uncaughtException', (err) => log('[crash] uncaught error:', err));
 process.on('unhandledRejection', (err) => log('[crash] unhandled promise:', err));
-let stores, relay, imessage, guard, player, brain, overlay, ui, updater, draftGame, booth, fight, tree;
+let stores, relay, imessage, guard, player, brain, overlay, ui, updater, draftGame, booth, fight, kitchen, tree;
 const activity = new Activity();
 let scenes = {};
 let justUpdated = false; // a newer version than last time, on an already set-up install
@@ -331,6 +333,7 @@ function liveState() {
     tree: tree ? { tab: tree.visible(), needsMe: treeNeedsMe() } : null,
     yard: { tab: yardIsOpen(), needsMe: yardIsOpen() && !!yardSession()?.unseen() },
     fight: { tab: fightIsOpen(), needsMe: fightIsOpen() && !tree?.demo && !!fight?.view().needsMe },
+    kitchen: { tab: kitchenIsOpen(), needsMe: kitchenIsOpen() && !!kitchen?.view().needsMe },
     activity: activity.items,
   };
 }
@@ -843,6 +846,7 @@ function unlockTester(code) {
   if (ok) {
     stores.state.set({ testerUnlocked: true });
     ui?.refresh();
+    ui?.sendKitchen();
   }
   return { ok };
 }
@@ -852,6 +856,7 @@ function lockTester() {
   stores.state.set({ testerUnlocked: false });
   log('[tester] locked');
   ui?.refresh();
+  ui?.sendKitchen();
   return { ok: true };
 }
 
@@ -982,6 +987,36 @@ function startFight() {
   });
 }
 
+// ---------- the cookie kitchen (kitchen-session.js; the bake itself is in the window, over WebRTC) ---------
+
+function startKitchen() {
+  const store = new JsonFile(path.join(app.getPath('userData'), 'kitchen.json'), {});
+  kitchen = new KitchenSession({
+    config: cfg,
+    publish: (status, text) => brain.send('kitchen', { text, status }),
+    device: st().deviceId,
+    load: () => store.data,
+    save: (d) => store.set(d),
+    notify: notifyKitchen,
+    onChange: () => {
+      ui?.sendKitchen();
+      ui?.refresh();
+    },
+    onSignal: (sig) => ui?.sendKitchenSignal(sig),
+    doors: kitchenDoors,
+    log,
+  });
+}
+
+let kitchenNotification = null;
+function notifyKitchen(body) {
+  if (ui?.kitchenOpen() && ui.kitchenWin.isFocused()) return;
+  if (!Notification.isSupported()) return;
+  kitchenNotification = new Notification({ title: '🍪 Cookie kitchen', body, silent: inRange(cfg().quietHours) || st().snoozedUntil > Date.now() });
+  kitchenNotification.on('click', () => ui.openKitchen());
+  kitchenNotification.show();
+}
+
 let fightNotification = null;
 function notifyFight(body) {
   if (ui?.win && !ui.win.isDestroyed() && ui.win.isFocused()) return;
@@ -1101,11 +1136,16 @@ function makeTree({ file, demo = false }) {
       if (r.kind === 'snow') play({ scene: 'snow-day', priority: 5, label: '❄️ a snow day', vars: brain.vars() });
       if (r.kind === 'yard' && !demo) activity.add({ dir: 'out', text: '⛄ The snowman yard is open (Rooms → Snowman)' });
       if (r.kind === 'fight' && !demo) activity.add({ dir: 'out', text: '❄️ The snowball fight is open (Rooms → Fight)' });
+      if (r.kind === 'kitchen' && !demo) {
+        activity.add({ dir: 'out', text: '🍪 The cookie kitchen is open (Rooms → Kitchen)' });
+        kitchen?.rememberDoor('mine');
+      }
     },
     onChange: () => {
       ui?.sendTree();
       ui?.sendYard();
       ui?.sendFight();
+      ui?.sendKitchen();
       ui?.refresh();
     },
     onHang: (h) => {
@@ -1161,6 +1201,7 @@ function setTreeDemo(on) {
   ui?.sendTree();
   ui?.sendYard();
   ui?.sendFight();
+  ui?.sendKitchen();
   ui?.refresh();
 }
 
@@ -1333,6 +1374,72 @@ async function fightAction(a) {
     default:
       return { ok: false, error: 'unknown action' };
   }
+}
+
+// ---------- the cookie kitchen's door ----------
+// It opens with its calendar door, like the snowball fight, and then stays: the kitchen remembers the door in its own
+// file (kitchen.json), because the tree and its calendar come down on January 1 and cookies aren't only for
+// Christmas. A tester always has it. A bake together needs both of you to have it; in the Christmas demo only
+// Practice works (the demo's own door opens it there).
+function kitchenDoors() {
+  const tester = !!st().testerUnlocked;
+  const mine = !!realTree?.kitchenOpen(cfg().me.id);
+  const theirs = !!realTree?.kitchenOpen(cfg().partner.id);
+  if (mine) kitchen?.rememberDoor('mine');
+  if (theirs) kitchen?.rememberDoor('theirs');
+  return { mine: tester || mine || !!kitchen?.doorRemembered('mine'), theirs: tester || theirs || !!kitchen?.doorRemembered('theirs') };
+}
+const kitchenIsOpen = () => kitchenDoors().mine || (!!tree?.demo && !!tree.kitchenOpen());
+
+function kitchenView() {
+  // windowOpen: whether the kitchen window is open (the main window's Kitchen tab only shows a card about it)
+  return { open: kitchenIsOpen(), demo: !!tree?.demo, windowOpen: !!ui?.kitchenOpen(), ...(kitchen ? kitchen.view() : {}) };
+}
+
+const KITCHEN_DEMO_ACTIONS = ['leave', 'judge-check', 'judge'];
+
+async function kitchenAction(a) {
+  if (!kitchen || !kitchenIsOpen()) return { ok: false, error: 'The cookie kitchen isn’t open yet.' };
+  if (tree?.demo && !KITCHEN_DEMO_ACTIONS.includes(a?.type)) return { ok: false, error: 'The demo is practice only.' };
+  switch (a?.type) {
+    case 'invite': {
+      const r = await kitchen.invite(a.count);
+      if (r.ok) activity.add({ dir: 'out', text: `🍪 You asked ${partnerName()} to bake` });
+      return r;
+    }
+    case 'join':
+      return kitchen.join();
+    case 'decline':
+      return kitchen.decline();
+    case 'cancel':
+      return kitchen.cancel(a.fid);
+    case 'leave':
+      return kitchen.leave(a.fid);
+    case 'signal':
+      return kitchen.signal(a);
+    case 'result':
+      return kitchen.result(a);
+    // Whether this computer has a vision model to judge with (and, at the start of a bake, load it).
+    case 'judge-check': {
+      const model = await kitchenJudge.findVisionModel();
+      if (model && a.preload) kitchenJudge.preload().catch(() => {});
+      return { ok: true, have: !!model, model };
+    }
+    case 'judge': {
+      const verdict = await kitchenJudge.askKitchenJudge({ images: a.images, reports: a.reports, order: a.order }, { log });
+      log(`[kitchen] judged: ${verdict ? `by ${verdict.model}` : 'no usable verdict, the kitchen’s own scorer grades it'}`);
+      return { ok: true, verdict };
+    }
+    default:
+      return { ok: false, error: 'unknown action' };
+  }
+}
+
+function kitchenWindowClosed() {
+  const v = kitchen?.view();
+  if (!v) return;
+  if (v.status === 'inviting') kitchen.cancel();
+  else if (v.status === 'joined') kitchen.leave(v.fid);
 }
 
 // The window closed: an invite nobody answered is withdrawn, a fight in progress is left.
@@ -1620,6 +1727,7 @@ app.whenReady().then(() => {
   startDraftGame();
   startBooth();
   startFight();
+  startKitchen();
   startTree();
   relay.on('event', (ev) => {
     if (ev.type === 'booth') {
@@ -1631,6 +1739,11 @@ app.whenReady().then(() => {
       if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
       if (ev.from === cfg().partner.id && ev.status === 'invite') brain.heard(ev);
       return fight.onEvent(ev);
+    }
+    if (ev.type === 'kitchen') {
+      if (ev.from !== cfg().me.id && ev.from !== cfg().partner.id) return;
+      if (ev.from === cfg().partner.id && ev.status === 'invite') brain.heard(ev);
+      return kitchen.onEvent(ev);
     }
     // A snowman from them (or their app saying it got mine).
     if (ev.type === 'yard') {
@@ -1701,7 +1814,7 @@ app.whenReady().then(() => {
     pairingCode: () => encodePairing(cfg()),
     linkCode: () => encodeLink(cfg()),
     deviceName: DEVICE_NAME,
-    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, runLinkTest, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, fightAction, fightView, fightWindowClosed, logFile: () => log.file() },
+    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, runLinkTest, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, fightAction, fightView, fightWindowClosed, kitchenAction, kitchenView, kitchenWindowClosed, logFile: () => log.file() },
   });
   activity.on('change', () => ui.refresh());
   ui.start();
@@ -1738,6 +1851,7 @@ app.whenReady().then(() => {
   setInterval(boothTick, 30_000);
   setInterval(treeTick, 30_000);
   setInterval(() => fight.tick(), 30_000);
+  setInterval(() => kitchen.tick(), 30_000);
   setTimeout(holidayTick, 5_000);
 
   justUpdated = cfg().setupDone && st().lastVersion !== app.getVersion();

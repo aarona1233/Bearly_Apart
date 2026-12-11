@@ -568,3 +568,108 @@ test('a fight door: kept by cleanContents with its Santa extras, found by fightD
   assert.strictEqual(y.session.fightOpen('yimei'), true);
   assert.strictEqual(a.session.fightOpen('yimei'), true);
 });
+
+// ---------- the cookie kitchen's door ----------
+
+test('a kitchen door: kept by cleanContents with its Santa extras, found by kitchenDay, opened per person', async () => {
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const [k] = A.cleanContents([{ kind: 'kitchen', more: ['bell', 'goose'] }], kinds);
+  assert.strictEqual(k.kind, 'kitchen');
+  assert.deepStrictEqual(k.more, ['bell', 'goose']);
+  const withKitchen = A.cleanContents([{ kind: 'kitchen' }], kinds);
+  assert.ok(A.kitchenDay(withKitchen, A.order(withKitchen, A.seedFor(['aaron', 'yimei'], 2026))) > 0);
+  assert.strictEqual(A.KITCHEN_DOOR.door.kind, 'kitchen');
+  assert.strictEqual(A.KITCHEN_DOOR.door.title, 'Cookie kitchen! 🍪');
+  // a test-world door
+  const doors = TEST_DOORS.map((c, i) => (i === 5 ? { kind: 'kitchen', pin: 6 } : c));
+  const w = world();
+  const a = w.computer('aaron', 'pc', 'yimei', 'brown', { tester: true, testDay: 6, doors });
+  const y = w.computer('yimei', 'mac', 'aaron', 'cream', { tester: true, testDay: 6, doors });
+  await openDoors(w, a, 5);
+  await openDoors(w, y, 5);
+  assert.strictEqual(a.session.kitchenOpen('aaron'), false);
+  assert.ok((await a.session.act({ type: 'open', day: 6 })).ok);
+  w.deliver();
+  assert.strictEqual(a.session.reward(6).title, 'Cookie kitchen! 🍪');
+  assert.strictEqual(a.session.kitchenOpen('aaron'), true);
+  assert.strictEqual(a.session.kitchenOpen('yimei'), false, 'Yimei hasn’t opened hers');
+  assert.ok((await y.session.act({ type: 'open', day: 6 })).ok);
+  w.deliver();
+  assert.strictEqual(y.session.kitchenOpen('yimei'), true);
+  assert.strictEqual(a.session.kitchenOpen('yimei'), true);
+});
+
+test('the default doors have no kitchen door until its ornament is picked', { skip: A.KITCHEN_DOOR.instead ? 'the kitchen door is placed' : false }, () => {
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const defaults = A.cleanContents(A.DEFAULT_CONTENTS, kinds);
+  assert.ok(!defaults.some((c) => c.kind === 'kitchen'));
+});
+
+test('the default doors: the kitchen takes over one ornament door in place, and that ornament comes with it from Santa', { skip: A.KITCHEN_DOOR.instead ? false : 'no kitchen door until release' }, () => {
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const defaults = A.cleanContents(A.DEFAULT_CONTENTS, kinds);
+  const byDay = A.order(defaults, A.seedFor(['aaron', 'yimei'], 2026));
+  const kd = A.kitchenDay(defaults, byDay);
+  assert.ok(kd > 0, 'the default doors have a kitchen door');
+  assert.notStrictEqual(kd, A.fightDay(defaults, byDay));
+  assert.strictEqual(defaults[byDay[kd]].more[0], A.KITCHEN_DOOR.instead);
+  assert.ok(!defaults.some((c) => c.kind === 'ornament' && c.item === A.KITCHEN_DOOR.instead), 'its ornament isn’t behind a second door');
+});
+
+test('the shipped doors: the kitchen door sits where the default doors put it, on its own day', { skip: A.KITCHEN_DOOR.instead ? false : 'no kitchen door until release' }, () => {
+  const fs = require('fs');
+  const path = require('path');
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const shipped = A.cleanContents(A.decode(fs.readFileSync(path.join(__dirname, '..', 'assets', 'advent', 'doors.dat'), 'utf8')), kinds);
+  const defaults = A.cleanContents(A.DEFAULT_CONTENTS, kinds);
+  const seed = A.seedFor(['aaron', 'yimei'], 2026);
+  const s = A.order(shipped, seed);
+  const kd = A.kitchenDay(shipped, s);
+  assert.ok(kd > 0, 'doors.dat has the kitchen door');
+  assert.strictEqual(kd, A.kitchenDay(defaults, A.order(defaults, seed)));
+  assert.notStrictEqual(kd, A.fightDay(shipped, s));
+  assert.ok(kd < 28, 'not Christmas Eve or Christmas Day');
+  assert.strictEqual(shipped[s[kd]].more[0], A.KITCHEN_DOOR.instead);
+});
+
+// The placement rule, on made-up calendars where day d holds content d: every day is counted from the release.
+function plainCalendar() {
+  const contents = Array.from({ length: 30 }, (_, i) => ({ kind: 'ornament', item: `o${i}`, more: ['x'] }));
+  const byDay = Array.from({ length: 30 }, (_, i) => i);
+  return { contents, byDay };
+}
+
+test('kitchen door placement: the first ornament door at least 3 days after release', () => {
+  const { contents, byDay } = plainCalendar();
+  for (const release of [1, 5, 12]) assert.strictEqual(A.pickKitchenDay(contents, byDay, release), release + 3);
+});
+
+test('kitchen door placement skips the fight door, pinned and moved doors, and full doors', () => {
+  const release = 10;
+  const { contents, byDay } = plainCalendar();
+  contents[release + 3] = { kind: 'fight', more: ['x'] };
+  contents[release + 4] = { ...contents[release + 4], pin: release + 4 };
+  contents[release + 6] = { kind: 'ornament', item: 'full', more: ['a', 'b', 'c'] };
+  contents[release + 7] = { kind: 'snow' };
+  assert.strictEqual(A.pickKitchenDay(contents, byDay, release, [release + 5]), release + 8);
+});
+
+test('kitchen door placement never uses Christmas Eve or Christmas Day, and says when nothing fits', () => {
+  const { contents, byDay } = plainCalendar();
+  const eve = 28;
+  assert.strictEqual(A.pickKitchenDay(contents, byDay, eve - 4), eve - 1);
+  assert.strictEqual(A.pickKitchenDay(contents, byDay, eve - 3), 0);
+  for (let d = 1; d < eve; d++) contents[d] = { kind: 'note' };
+  assert.strictEqual(A.pickKitchenDay(contents, byDay, 1), 0);
+});
+
+test('withKitchenDoor swaps one ornament door for the kitchen in place, its ornament first among the extras', () => {
+  const { contents } = plainCalendar();
+  const out = A.withKitchenDoor(contents, 7);
+  assert.strictEqual(out.length, contents.length);
+  assert.strictEqual(out[7].kind, 'kitchen');
+  assert.deepStrictEqual(out[7].more, ['o7', 'x']);
+  assert.strictEqual(out[7].title, A.KITCHEN_DOOR.door.title);
+  for (let i = 0; i < contents.length; i++) if (i !== 7) assert.deepStrictEqual(out[i], contents[i]);
+  assert.throws(() => A.withKitchenDoor([{ kind: 'note' }], 0));
+});

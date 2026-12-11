@@ -626,6 +626,7 @@ function calRewardCard(door) {
   if (r.kind === 'snow') body.append(el('p', { textContent: 'Snow is falling on your screen ❄️' }));
   if (r.kind === 'yard') body.append(el('p', { textContent: 'A new room opened: Rooms → ⛄ Snowman. Roll snowballs, stack them, and dress him up from a box full of parts.' }));
   if (r.kind === 'fight') body.append(el('p', { textContent: `A new room opened: Rooms → ❄️ Fight. Invite ${tv.names.them} to a snowball fight, or practise against the computer first.` }));
+  if (r.kind === 'kitchen') body.append(el('p', { textContent: `A new room opened: Rooms → 🍪 Kitchen. Invite ${tv.names.them} to a bake-off for the customer, or practise on your own first. It stays after Christmas.` }));
   if (r.text) body.append(el('p', { className: 'cal-note', textContent: r.text }));
   // What Santa brought on top (once his sleigh has been).
   const more = trSantaPending === door.d ? [] : r.more || [];
@@ -665,6 +666,18 @@ function calRewardCard(door) {
         },
       }),
     );
+  if (r.kind === 'kitchen')
+    row.append(
+      el('button', {
+        className: 'small',
+        textContent: '🍪 Go to the cookie kitchen',
+        onclick: () => {
+          trReward = 0;
+          showTab('kitchen');
+          window.ba.kitchenOpen();
+        },
+      }),
+    );
   if (r.kind === 'ornament' || r.kind === 'star' || r.kind === 'lights')
     row.append(
       el('button', {
@@ -694,7 +707,7 @@ function calRewardCard(door) {
 
 // ---------- the door editor (tester only) ----------
 
-const CAL_KINDS = { ornament: '🎄 Ornament', note: '💌 Note', snow: '❄️ Snow day', lights: '💡 Tree lights', yard: '⛄ Snowman yard', fight: '❄️ Snowball fight', star: '⭐ Star (Christmas Eve)' };
+const CAL_KINDS = { ornament: '🎄 Ornament', note: '💌 Note', snow: '❄️ Snow day', lights: '💡 Tree lights', yard: '⛄ Snowman yard', fight: '❄️ Snowball fight', kitchen: '🍪 Cookie kitchen', star: '⭐ Star (Christmas Eve)' };
 
 function calEditor() {
   const card = el('details', { className: 'card cal-editor' });
@@ -736,7 +749,7 @@ function calEditor() {
       pin.value = d.pin ? String(d.pin) : '';
       const sync = () => {
         item.hidden = kind.value !== 'ornament';
-        for (const s of extras) s.hidden = kind.value !== 'ornament' && kind.value !== 'yard' && kind.value !== 'fight';
+        for (const s of extras) s.hidden = !['ornament', 'yard', 'fight', 'kitchen'].includes(kind.value);
       };
       kind.onchange = sync;
       sync();

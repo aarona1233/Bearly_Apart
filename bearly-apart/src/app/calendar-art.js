@@ -477,6 +477,84 @@ const CalendarArt = (() => {
     SnowArt.drawBall(ctx, x, base - r * 1.75, r, 0, null, 7, { lit: true });
   }
 
+  // The cookie kitchen door's picture: a golden chocolate-chip cookie in the tree's style (brown outline, one shade,
+  // a highlight top left) with a white icing ring, sprinkles and a little candy heart.
+  function kitchenIcon(ctx, x, y, size) {
+    const r = size * 0.4;
+    const lw = Math.max(2, size / 40);
+    const body = new Path2D();
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const rr = r * (1 + 0.018 * Math.sin(a * 7 + 1) + 0.01 * Math.sin(a * 13));
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr;
+      if (i) body.lineTo(px, py);
+      else body.moveTo(px, py);
+    }
+    body.closePath();
+    ctx.save();
+    ctx.fillStyle = '#E2AE68';
+    ctx.fill(body);
+    ctx.save();
+    ctx.clip(body);
+    ctx.fillStyle = '#C98B5A';
+    ctx.beginPath();
+    ctx.ellipse(x + r * 0.55, y + r * 0.6, r * 0.95, r * 0.8, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(x - r * 0.15, y - r * 0.15, r * 1.1, r * 1.0, -0.5, 0, Math.PI * 2, true);
+    ctx.fill('evenodd');
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.45, y - r * 0.5, r * 0.2, r * 0.11, -0.7, 0, Math.PI * 2);
+    ctx.fill();
+    // chocolate chips
+    ctx.fillStyle = '#5C3A1E';
+    for (const [u, v, k] of [[-0.42, 0.1, 0.12], [0.3, -0.38, 0.1], [0.12, 0.42, 0.11], [-0.1, -0.05, 0.09], [0.5, 0.12, 0.09]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + u * r, y + v * r, k * r, k * r * 0.85, u * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // the icing ring, a little wavy
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = Math.max(1.5, size / 32);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const rr = r * (0.74 + 0.05 * Math.sin(a * 9));
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.stroke();
+    // sprinkles
+    const colours = ['#D9534F', '#3F7D5C', '#F6B5C1', '#F2C14E', '#7FB2E5'];
+    ctx.lineWidth = Math.max(1.5, size / 34);
+    [[-0.2, -0.45, 0.6], [0.45, -0.12, 2.1], [-0.5, -0.25, 1.2], [0.22, 0.2, 2.8], [-0.28, 0.45, 0.3], [0.55, 0.45, 1.7], [-0.62, 0.32, 2.4]].forEach(([u, v, rot], i) => {
+      ctx.strokeStyle = colours[i % colours.length];
+      ctx.beginPath();
+      ctx.moveTo(x + u * r - Math.cos(rot) * r * 0.06, y + v * r - Math.sin(rot) * r * 0.06);
+      ctx.lineTo(x + u * r + Math.cos(rot) * r * 0.06, y + v * r + Math.sin(rot) * r * 0.06);
+      ctx.stroke();
+    });
+    ctx.restore();
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = OL;
+    ctx.stroke(body);
+    // a candy heart on top, outlined like the ornaments
+    const hx = x + r * 0.02;
+    const hy = y - r * 0.12;
+    const s = r * 0.2;
+    const heart = new Path2D();
+    heart.moveTo(hx, hy + s * 0.95);
+    heart.bezierCurveTo(hx - s * 0.2, hy + s * 0.75, hx - s * 1.05, hy + s * 0.3, hx - s * 0.98, hy - s * 0.3);
+    heart.bezierCurveTo(hx - s * 0.92, hy - s * 0.85, hx - s * 0.2, hy - s * 0.95, hx, hy - s * 0.45);
+    heart.bezierCurveTo(hx + s * 0.2, hy - s * 0.95, hx + s * 0.92, hy - s * 0.85, hx + s * 0.98, hy - s * 0.3);
+    heart.bezierCurveTo(hx + s * 1.05, hy + s * 0.3, hx + s * 0.2, hy + s * 0.75, hx, hy + s * 0.95);
+    heart.closePath();
+    fillStroke(ctx, heart, '#D9534F', Math.max(1.5, size / 40));
+    ctx.restore();
+  }
+
   // What Santa brought, as an icon: an ornament (or animal) or a snowman part.
   const extraIcon = (m) => (m.part ? { kind: 'part', item: m.part } : { kind: 'ornament', item: m.item, c: m.c });
 
@@ -486,6 +564,7 @@ const CalendarArt = (() => {
     if (r.kind === 'part' && typeof SnowArt !== 'undefined') return SnowArt.icon(ctx, r.item, x, y, size);
     if (r.kind === 'yard' && typeof SnowArt !== 'undefined') return SnowArt.drawRecipe(ctx, YARD_ICON, x, y + size * 0.47, size / 400, { lit: true });
     if (r.kind === 'fight' && typeof SnowArt !== 'undefined') return fightIcon(ctx, x, y, size);
+    if (r.kind === 'kitchen') return kitchenIcon(ctx, x, y, size);
     if (r.kind === 'star') return TreeArt.drawOrnament(ctx, 'star', 0, x, y - size * 0.5, size);
     if (r.kind === 'snow') return TreeArt.drawOrnament(ctx, 'snowflake', 0, x, y - size * 0.46, size * 0.95);
     if (r.kind === 'lights') return lightString(ctx, x, y, size);

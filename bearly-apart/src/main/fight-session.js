@@ -17,6 +17,18 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const FID = /^[A-Z2-7]{12}$/;
 const DONE = ['declined', 'expired', 'cancelled', 'elsewhere'];
 const WHO = { brown: 'dudu', cream: 'bubu' };
+// What the fight says. The cookie kitchen runs on this same session with its own words (kitchen-session.js).
+const FIGHT_WORDS = {
+  tag: 'fight',
+  busy: 'There’s already a fight going.',
+  count: (max) => `Pick 1 to ${max} snowballs.`,
+  closed: 'This door isn’t open yet',
+  theirsClosed: (name) => `${name} hasn’t opened this door yet`,
+  notIn: 'Not in that fight.',
+  invited: (name, n) => `${name} wants a snowball fight! ${n} snowball${n === 1 ? '' : 's'} each ❄️`,
+  joined: (name) => `${name} joined! Come press Ready ❄️`,
+  declined: (name) => `${name} can’t fight right now`,
+};
 
 const base32 = (n = 12) => Array.from(crypto.randomBytes(n), (b) => ALPHABET[b & 31]).join('');
 const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= CUSTOM_MAX;
@@ -27,8 +39,9 @@ const keyOf = (res) => (res.r ? `${res.fid}:${res.r}` : res.fid);
 const validResult = (res) => !!res && FID.test(String(res.fid)) && WINNERS.includes(res.winner) && (res.r === undefined || validRound(res.r));
 
 class FightSession {
-  constructor({ config, publish, device, now = Date.now, load = () => null, save = () => {}, notify = () => {}, onChange = () => {}, onSignal = () => {}, onProbe = () => {}, doors = () => ({ mine: false, theirs: false }), log = () => {} }) {
+  constructor({ config, publish, device, now = Date.now, load = () => null, save = () => {}, notify = () => {}, onChange = () => {}, onSignal = () => {}, onProbe = () => {}, doors = () => ({ mine: false, theirs: false }), words = {}, log = () => {} }) {
     Object.assign(this, { config, publish, device, now, saveData: save, notify, onChange, onSignal, onProbe, doors, log });
+    this.words = { ...FIGHT_WORDS, ...words };
     const saved = load() || {};
     const counted = Array.isArray(saved.counted) ? saved.counted.slice(-KEEP_COUNTED) : [];
     this.data = {
@@ -73,7 +86,7 @@ class FightSession {
       await this.publish(kind, text);
       return { ok: true };
     } catch (err) {
-      this.log(`[fight] sending ${kind} failed: ${err.message}`);
+      this.log(`[${this.words.tag}] sending ${kind} failed: ${err.message}`);
       return { ok: false, error: `Couldn’t reach the relay: ${err.message}` };
     }
   }
@@ -82,16 +95,16 @@ class FightSession {
 
   why() {
     const d = this.doors();
-    if (!d.mine) return 'This door isn’t open yet';
-    if (!d.theirs) return `${this.themName()} hasn’t opened this door yet`;
+    if (!d.mine) return this.words.closed;
+    if (!d.theirs) return this.words.theirsClosed(this.themName());
     return '';
   }
 
   async invite(count) {
-    if (this.active()) return { ok: false, error: 'There’s already a fight going.' };
+    if (this.active()) return { ok: false, error: this.words.busy };
     const why = this.why();
     if (why) return { ok: false, error: why };
-    if (!validCount(count)) return { ok: false, error: `Pick 1 to ${CUSTOM_MAX} snowballs.` };
+    if (!validCount(count)) return { ok: false, error: this.words.count(CUSTOM_MAX) };
     const f = { fid: base32(), seed: base32(), count, role: 'host', status: 'inviting', at: this.now(), mine: true, hostDevice: this.device, guestDevice: '', gotOffer: false };
     this.f = f; // set first: a crossing invite can arrive before the publish returns
     this.changed();
@@ -138,7 +151,7 @@ class FightSession {
 
   async signal({ fid, kind, sdp } = {}) {
     const f = this.f;
-    if (!f || f.fid !== fid || f.status !== 'joined') return { ok: false, error: 'Not in that fight.' };
+    if (!f || f.fid !== fid || f.status !== 'joined') return { ok: false, error: this.words.notIn };
     if (kind !== 'offer' && kind !== 'answer') return { ok: false, error: 'unknown signal' };
     const to = f.role === 'host' ? f.guestDevice : f.hostDevice;
     if (!to) return { ok: false, error: 'No one to send it to yet.' };
@@ -262,7 +275,7 @@ class FightSession {
           f.guestDevice = dev;
           f.status = 'joined';
           // A minimized or covered window keeps its invite open, so nobody may be looking at the one that connects.
-          this.notify(`${this.themName()} joined! Come press Ready ❄️`);
+          this.notify(this.words.joined(this.themName()));
           this.changed();
         }
         return;
@@ -277,7 +290,7 @@ class FightSession {
         }
         if (f.role === 'host' && f.status === 'inviting') {
           f.status = 'declined';
-          this.notify(`${this.themName()} can’t fight right now`);
+          this.notify(this.words.declined(this.themName()));
           this.changed();
         }
         return;
@@ -332,7 +345,7 @@ class FightSession {
     // Only once the rest of what the relay delivered with it has been read: after a wake-up the replay can hold the
     // invite and its cancel, or my other computer's join, and then there's nothing to tell.
     setImmediate(() => {
-      if (this.f === asked && asked.status === 'invited') this.notify(`${this.themName()} wants a snowball fight! ${n} snowball${n === 1 ? '' : 's'} each ❄️`, { invite: true });
+      if (this.f === asked && asked.status === 'invited') this.notify(this.words.invited(this.themName(), n), { invite: true });
     });
     this.changed();
   }
@@ -376,4 +389,4 @@ class FightSession {
   }
 }
 
-module.exports = { FightSession };
+module.exports = { FightSession, FIGHT_WORDS };

@@ -1,12 +1,15 @@
 // The app window (Send / Animations / Settings) and the tray/menu-bar menu, plus the IPC between them.
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, clipboard, nativeTheme } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, clipboard, nativeTheme, screen } = require('electron');
+const { fitBounds } = require('./window-bounds');
 const { findPairingCode } = require('./store');
 const { STATUSES, SENDABLES, GIFTS, SCENES: SCENE_ORDER, sceneInfo } = require('./catalog');
 
 const SRC = path.join(__dirname, '..');
 const ICONS = path.join(__dirname, '..', '..', 'assets', 'icons');
+// The kitchen window's size to start with, and the smallest it goes.
+const KITCHEN_SIZE = { width: 1280, height: 860, minWidth: 900, minHeight: 620 };
 const IS_MAC = process.platform === 'darwin';
 const FDA_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles';
 
@@ -104,6 +107,21 @@ class UI {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('fight-signal', sig);
   }
 
+  // The kitchen's view goes to both windows: the kitchen window plays, the main window's Kitchen tab shows a card.
+  sendKitchen() {
+    const view = this.actions.kitchenView();
+    for (const w of [this.win, this.kitchenWin]) if (w && !w.isDestroyed()) w.webContents.send('kitchen', view);
+  }
+
+  // The link's offer and answer: only the kitchen window makes the link.
+  sendKitchenSignal(sig) {
+    if (this.kitchenWin && !this.kitchenWin.isDestroyed()) this.kitchenWin.webContents.send('kitchen-signal', sig);
+  }
+
+  kitchenOpen() {
+    return !!this.kitchenWin && !this.kitchenWin.isDestroyed();
+  }
+
   sendBoothNote(text) {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('booth-note', text);
   }
@@ -139,8 +157,58 @@ class UI {
     this.win.on('closed', () => {
       this.win = null;
       this.actions.fightWindowClosed();
-      if (IS_MAC) app.dock?.hide();
+      if (IS_MAC && !this.kitchenOpen()) app.dock?.hide();
     });
+  }
+
+  // The cookie kitchen's own window (kitchen.html), big enough to see the cookies close up. Only it runs the bake;
+  // closing it leaves the bake (main's kitchenWindowClosed), as leaving the kitchen always has. It opens where it was
+  // last time (state.json's kitchenBounds) if that's still on a screen.
+  openKitchen() {
+    if (IS_MAC) app.focus({ steal: true });
+    if (this.kitchenOpen()) {
+      const w = this.kitchenWin;
+      if (w.isMinimized()) w.restore();
+      w.show();
+      w.focus();
+      return;
+    }
+    const areas = [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea);
+    const bounds = fitBounds(this.stores.state.data.kitchenBounds, areas, KITCHEN_SIZE);
+    const win = new BrowserWindow({
+      ...bounds,
+      minWidth: KITCHEN_SIZE.minWidth,
+      minHeight: KITCHEN_SIZE.minHeight,
+      title: 'Cookie kitchen',
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#221715' : '#fffaf5',
+      autoHideMenuBar: true,
+      webPreferences: { preload: path.join(SRC, 'app', 'preload.js'), sandbox: true, contextIsolation: true },
+    });
+    this.kitchenWin = win;
+    win.loadFile(path.join(SRC, 'app', 'kitchen.html'));
+    if (IS_MAC) app.dock?.show();
+    // Where it is, kept as it moves (a close from the page itself can skip 'close'), and saved when it closes.
+    let last = win.getNormalBounds();
+    let saveTimer = null;
+    const save = () => this.stores.state.set({ kitchenBounds: last });
+    const keep = () => {
+      if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+      last = win.getNormalBounds();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, 500);
+    };
+    win.on('resize', keep);
+    win.on('move', keep);
+    win.on('close', keep);
+    win.on('closed', () => {
+      clearTimeout(saveTimer);
+      save();
+      if (this.kitchenWin === win) this.kitchenWin = null;
+      this.actions.kitchenWindowClosed();
+      this.sendKitchen();
+      if (IS_MAC && !(this.win && !this.win.isDestroyed())) app.dock?.hide();
+    });
+    win.webContents.once('did-finish-load', () => this.sendKitchen());
   }
 
   // ---------- tray / menu-bar menu -----------------------------------------
@@ -333,6 +401,12 @@ class UI {
     ipcMain.handle('app:yard-get', () => actions.yardView());
     ipcMain.handle('app:fight', (_, action) => actions.fightAction(action));
     ipcMain.handle('app:fight-get', () => actions.fightView());
+    ipcMain.handle('app:kitchen', (_, action) => actions.kitchenAction(action));
+    ipcMain.handle('app:kitchen-get', () => actions.kitchenView());
+    ipcMain.handle('app:kitchen-open', () => {
+      this.openKitchen();
+      return { ok: true };
+    });
     ipcMain.handle('app:tester-candy', (_, where) => actions.testCandy(where === 'there' ? 'there' : 'here'));
     // From the overlay: someone clicked a bear.
     ipcMain.on('poke-back', () => actions.sendEvent('poke'));
