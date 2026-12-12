@@ -37,7 +37,7 @@ const FIGHT_DOOR = {
 // The cookie kitchen, the same way again. `instead` was picked for the release by tools/place-kitchen-door.js,
 // which prints only the ornament to put here, never the day.
 const KITCHEN_DOOR = {
-  instead: 'stocking',
+  instead: 'first-xmas',
   door: { kind: 'kitchen', title: 'Cookie kitchen! 🍪', text: 'A customer came by with a cookie order, and Bubu and Dudu both ran for the kitchen. Whose box will win?' },
 };
 function dealDoors() {
