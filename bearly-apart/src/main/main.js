@@ -846,16 +846,20 @@ function unlockTester(code) {
   if (ok) {
     stores.state.set({ testerUnlocked: true });
     ui?.refresh();
+    ui?.sendTree();
     ui?.sendKitchen();
   }
   return { ok };
 }
 
-// Locks it again on this computer (Halloween then hides again until it starts, if it hasn't).
+// Locks it again on this computer (Halloween then hides again until it starts, if it hasn't, and the Christmas demo
+// closes).
 function lockTester() {
   stores.state.set({ testerUnlocked: false });
   log('[tester] locked');
+  if (demoTree) setTreeDemo(false);
   ui?.refresh();
+  ui?.sendTree();
   ui?.sendKitchen();
   return { ok: true };
 }
@@ -1184,13 +1188,14 @@ function startTree() {
   realYard = makeYard({});
   realTree = makeTree({ file: path.join(app.getPath('userData'), 'tree.json') });
   tree = realTree;
-  if (st().treeDemo) setTreeDemo(true);
+  // Off again if it was left on where the tester section isn't unlocked (anyone could open it before 0.15.1).
+  if (st().treeDemo) setTreeDemo(!!st().testerUnlocked);
 }
 
 // ---------- the Christmas demo -------------------------------------------------------------------
 // A whole pretend December on this computer only: its own tree (tree-demo.json), any day you pick, and a pretend
 // partner who answers (chooses the same trees, opens the same doors, clicks the star with you). Nothing goes to the
-// relay, so the other app never hears of it.
+// relay, so the other app never hears of it. Tester computers only: it opens every door, so it gives away the calendar.
 const demoFile = () => path.join(app.getPath('userData'), 'tree-demo.json');
 
 function setTreeDemo(on) {
@@ -1222,6 +1227,7 @@ async function demoPublish(status, text) {
 
 function demoAction(a) {
   if (a.type === 'demo') {
+    if (a.on && !st().testerUnlocked) return { ok: false, error: 'locked' };
     if (!!a.on !== !!demoTree) setTreeDemo(!!a.on);
     return { ok: true };
   }

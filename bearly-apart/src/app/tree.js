@@ -398,7 +398,7 @@ function trHead() {
       }),
     );
   h.append(views);
-  if (!tv.demo)
+  if (tv.tester && !tv.demo)
     h.append(el('button', { className: 'ghost small', textContent: '🎬 Demo', title: 'Try all of Christmas on this computer only', onclick: () => ((trView = 'calendar'), trCall({ type: 'demo', on: true })) }));
   if (trView === 'tree' && tv.mode) {
     const tools = el('div', { className: 'tr-views' });

@@ -122,6 +122,7 @@ function renderLive() {
   for (const t of document.querySelectorAll('.tile[data-season="halloween"]')) t.hidden = !live.halloweenOpen;
   $('tester-locked').hidden = !!live.tester;
   $('tester-tools').hidden = !live.tester;
+  $('demo-card').hidden = !live.tester; // the demo opens every door, so only a tester gets it
   $('tester-there').textContent = `🎃 Play it on ${partner()}’s screen`;
   const c = data.config;
   const s = data.statuses;

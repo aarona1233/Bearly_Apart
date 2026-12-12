@@ -47,7 +47,7 @@ Quit it, then delete `~/.config/Bearly Apart`, `~/.local/share/applications/bear
 
 ## The window (0.12)
 
-Three tabs and a gear. **Send** has your status, five quick sends (each shows the bear it plays), a drawer with every other send (with a search), the love note and Recent. **Rooms** holds the seasonal and two-player rooms: Christmas, Snowman and Fight (each from its calendar door), Booth and Draft, picked in a second row; its dot shows when any room is waiting for you. **Bears** is every animation to preview, plus the Christmas demo. The **gear** (top right) has Settings and Check. Light and dark follow the computer, in cream and espresso with the bears' brown outline.
+Three tabs and a gear. **Send** has your status, five quick sends (each shows the bear it plays), a drawer with every other send (with a search), the love note and Recent. **Rooms** holds the seasonal and two-player rooms: Christmas, Snowman and Fight (each from its calendar door), Booth and Draft, picked in a second row; its dot shows when any room is waiting for you. **Bears** is every animation to preview (plus the Christmas demo on a computer with the tester section unlocked). The **gear** (top right) has Settings and Check. Light and dark follow the computer, in cream and espresso with the bears' brown outline.
 
 ## 🎲 The Draft tab (Bearly Draft)
 
@@ -98,7 +98,7 @@ A Christmas tree to decorate together. The ornaments come from the calendar door
 - **Looks:** **🎨 Style tree** picks the tree's colour (Snowy has snow along each tier) and skirt, plus the garland, lights and topper once the calendar has brought each of them (0.13: they don't show before, so nothing can be picked that the tree doesn't have yet).
 - **The star:** on Christmas Eve, the star goes on only if you both click *Put the star on together* within 20 seconds of each other. When one of you clicks, the other gets a notification.
 - **Testing early:** before November 27 the tab shows only on a computer with the tester section unlocked, as a practice tree. Only other tester computers see it, and it's cleared when the real tree goes up. The tester box in the tab can pretend it's any day of the season.
-- **Christmas demo:** **Bears → Open the demo** (or **🎬 Demo** at the top of the Christmas room) runs a whole pretend season on this computer only, on its own copy of the tree. Pick any day from November 27 to January 1, open doors (or **Open every door** to watch them all in turn), decorate, put the star on, and play the desktop scenes from their buttons. A pretend partner picks the same trees, opens the same doors and clicks the star with you. Nothing is sent, and **Exit demo** goes back to the real tree untouched.
+- **Christmas demo (you):** it opens every door, so it shows only on a computer with the tester section unlocked (Check tab), and **🔒 Lock** closes it (0.15.1). **Bears → Open the demo** (or **🎬 Demo** at the top of the Christmas room) runs a whole pretend season on this computer only, on its own copy of the tree. Pick any day from November 27 to January 1, open doors (or **Open every door** to watch them all in turn), decorate, put the star on, and play the desktop scenes from their buttons. A pretend partner picks the same trees, opens the same doors and clicks the star with you. Nothing is sent, and **Exit demo** goes back to the real tree untouched.
 
 ## ⛄ The Snowman tab: build a snowman (0.13)
 
