@@ -11,11 +11,11 @@ const CookieArt = (() => {
   const OL = '#4a251f';
   const LW = 12; // outline width in the 512 box
   const SHADOW = 'rgba(74,37,31,0.22)';
-  const RULES = typeof KitchenRules !== 'undefined' ? KitchenRules : null;
-  const NAMED = RULES?.ICING || {};
+  // The kitchen's rules, looked up when drawing (not when this file loads), so the order the window loads scripts in
+  // can't turn every named colour white.
+  const rules = () => (typeof KitchenRules !== 'undefined' ? KitchenRules : null);
   // a colour name (KitchenRules.ICING) or a hex colour, else the fallback
-  const colorOf = (c, fallback) => (c && (NAMED[c] || (String(c)[0] === '#' ? c : null))) || fallback;
-  const BURNT = RULES?.BAKE?.BURNT || 1.45;
+  const colorOf = (c, fallback) => (c && (rules()?.ICING?.[c] || (String(c)[0] === '#' ? c : null))) || fallback;
 
   // ---------- little helpers ----------
   function rng(seed) {
@@ -670,7 +670,7 @@ const CookieArt = (() => {
       const kind = ALIAS[tp.kind] || tp.kind;
       TOPPING[kind]?.(ctx, { ...tp, color: colorOf(tp.color, TOPPING_DEFAULT[kind]) });
     }
-    if (smoke && (c.bake ?? 0) >= BURNT) smokeIn(ctx, t ?? (typeof performance !== 'undefined' ? performance.now() / 1000 : 0));
+    if (smoke && (c.bake ?? 0) >= (rules()?.BAKE?.BURNT || 1.45)) smokeIn(ctx, t ?? (typeof performance !== 'undefined' ? performance.now() / 1000 : 0));
     ctx.restore();
   }
 
@@ -681,9 +681,11 @@ const CookieArt = (() => {
   const LINERS = { white: '#FFF8EE', red: '#F4C2BF', green: '#C7E3D1', pink: '#FBDCE3', gold: '#F8E4AC' };
   const PATTERNS = ['plain', 'stripes', 'dots', 'snowflakes', 'plaid', 'hearts', 'stars'];
   const BOWS = ['bow', 'rosette', 'none'];
-  const NOTES = RULES?.BOX?.notes || { 'happy-holidays': 'Happy Holidays!', 'merry-christmas': 'Merry Christmas!', 'made-with-love': 'Made with love ♥', 'ho-ho-ho': 'Ho ho ho!', 'seasons-eatings': 'Season’s eatings!', 'for-you': 'Baked just for you', 'warm-wishes': 'Warm wishes', 'sweet-treats': 'Sweet treats!', xoxo: 'xoxo' };
+  const NOTES = { 'happy-holidays': 'Happy Holidays!', 'merry-christmas': 'Merry Christmas!', 'made-with-love': 'Made with love ♥', 'ho-ho-ho': 'Ho ho ho!', 'seasons-eatings': 'Season’s eatings!', 'for-you': 'Baked just for you', 'warm-wishes': 'Warm wishes', 'sweet-treats': 'Sweet treats!', xoxo: 'xoxo' };
   const STICKERS = ['heart', 'star', 'snowflake', 'holly', 'cane', 'dudu', 'bubu', 'gingerbread'];
   const HAND = '"Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive';
+  // how big stickers are on a box, against the box's own scale (a sticker is 34 x that in radius)
+  const STICKER_K = 1.7;
 
   function pattern(ctx, kind, w, h, k, ink) {
     const gap = 36 * k;
@@ -818,7 +820,7 @@ const CookieArt = (() => {
 
   // a gift tag with one of the ready-made notes
   function drawTag(ctx, note, x, y, k = 1, rot = -0.06) {
-    const text = NOTES[note];
+    const text = (rules()?.BOX?.notes || NOTES)[note];
     if (!text) return;
     ctx.save();
     ctx.translate(x, y);
@@ -864,7 +866,7 @@ const CookieArt = (() => {
     const ink = st.color === 'white' ? 'rgba(217,83,79,0.55)' : st.color === 'gold' ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.55)';
     const k = Math.min(w / 900, h / 520);
     // the cups fill KitchenRules.BOX.CUPS (fractions of the box); the rest is the patterned rim, where stickers go
-    const C = RULES?.BOX?.CUPS || { x0: 0.1, y0: 0.16, x1: 0.9, y1: 0.9 };
+    const C = rules()?.BOX?.CUPS || { x0: 0.15, y0: 0.22, x1: 0.85, y1: 0.86 };
     const [ax, ay, bx, by] = [C.x0 * w, C.y0 * h, C.x1 * w, C.y1 * h];
     ctx.save();
     ctx.translate(x, y);
@@ -949,11 +951,13 @@ const CookieArt = (() => {
       ctx.stroke(cup);
       if (cookies?.[i]) drawCookie(ctx, cookies[i], { x: cx, y: cy, size: size * 0.86 });
     }
-    for (const s of st.stickers || []) drawSticker(ctx, s.kind, s.x * w, s.y * h, k * 0.9);
+    for (const s of st.stickers || []) drawSticker(ctx, s.kind, s.x * w, s.y * h, k * STICKER_K);
     if (ribbon) bow(ctx, st.bow, w - 70 * k, 44 * k, k, ribbon);
     if (st.note) drawTag(ctx, st.note, w - 330 * k, h - 58 * k, k);
     ctx.restore();
   }
 
-  return { OL, DOUGH, DOUGHS: Object.keys(DOUGH), TOPPINGS: Object.keys(TOPPING), KEYS, BOX_COLORS, RIBBONS, LINERS, PATTERNS, BOWS, NOTES, STICKERS, drawCookie, drawBox, drawSticker, drawTag, doughColor, cookieOutline };
+  return { OL, DOUGH, DOUGHS: Object.keys(DOUGH), TOPPINGS: Object.keys(TOPPING), KEYS, BOX_COLORS, RIBBONS, LINERS, PATTERNS, BOWS, NOTES, STICKERS, STICKER_K, colorOf, drawCookie, drawBox, drawSticker, drawTag, doughColor, cookieOutline };
 })();
+
+if (typeof module !== 'undefined') module.exports = CookieArt;

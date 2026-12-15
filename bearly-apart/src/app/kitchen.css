@@ -214,3 +214,20 @@ body.kitchen-window .kt-pop {
 body.kitchen-window .kt-pop.kt-result {
   max-width: 820px;
 }
+/* the Next line on top of the station controls (kitchen-game.js) */
+.kt-next {
+  padding: 8px 10px;
+  border: 2px solid var(--outline);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 72%, #f2c14e);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+/* the sticker chips show the sticker art (kitchen-game.js stickerChip) */
+.tr-chip .kt-sticker {
+  width: 26px;
+  height: 26px;
+  margin: -4px 4px -4px -4px;
+  vertical-align: middle;
+}

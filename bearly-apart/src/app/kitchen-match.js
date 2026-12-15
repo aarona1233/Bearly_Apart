@@ -1,6 +1,6 @@
 // One bake in the cookie kitchen: both counters and the shared oven, held the same on both windows.
 //
-// Each window owns its own counter (dough, cutting, reshaping, decorating, serving): mine() applies one of my moves
+// Each window owns its own counter (dough, cutting, scooting, decorating, serving): mine() applies one of my moves
 // here and returns the message to send, and receive() applies the other window's in the same order (the link's 'ctl'
 // channel is ordered and reliable). The oven is shared, so the referee (the inviter's window, or the only window in
 // practice) decides who gets a slot: ovenAsk() on the referee decides at once; elsewhere it asks, and the referee's
@@ -30,7 +30,7 @@ const KitchenMatch = (() => {
   const newCounter = () => ({
     dough: null,
     cookies: [],
-    trays: Array.from({ length: K.TRAYS }, () => ({ bake: 0, spread: 0, slot: -1, since: 0, pending: false })),
+    trays: Array.from({ length: K.TRAYS }, () => ({ bake: 0, spread: 0, slot: -1, since: 0, pending: false, out: null })),
     served: null,
     style: K.cleanStyle(null), // how the box is dressed (KitchenRules.cleanStyle)
     n: 0,
@@ -87,7 +87,7 @@ const KitchenMatch = (() => {
           const i = c.cookies.length;
           const t = this.trayOf(i);
           if (!c.dough || i >= K.COUNT || !SH.SHAPES[op.shape] || !this.trayFree(who, t) || c.trays[t].bake > 0) return false;
-          c.cookies.push({ dough: c.dough, shape: op.shape, seed: `${this.seed}:${who}:${i}`, x: int(op.x) || 0, y: int(op.y) || 0, icing: [], flood: null, toppings: [], log: [] });
+          c.cookies.push({ dough: c.dough, shape: op.shape, seed: `${this.seed}:${who}:${i}`, x: int(op.x) || 0, y: int(op.y) || 0, pull: 0, icing: [], flood: null, toppings: [], log: [] });
           return true;
         }
         case 'uncut': {
@@ -98,10 +98,14 @@ const KitchenMatch = (() => {
           c.cookies.pop();
           return true;
         }
-        case 'reshape': {
-          const tr = c.trays[op.tray];
-          if (!tr || !this.trayFree(who, op.tray) || tr.bake >= K.BAKE.RESHAPE_MAX || !tr.spread) return false;
-          tr.spread = 0;
+        case 'scoot': {
+          // swirling the matching cutter around a warm cookie pulls its spread edge back in (op.at: when, shared clock)
+          const t = this.trayOf(op.i);
+          if (!decorable || op.cutter !== cookie.shape || !(op.amt > 0 && op.amt <= K.SCOOT.STEP) || !(this.warmLeft(who, t, op.at) > 0)) return false;
+          const spread = c.trays[t].spread;
+          if (spread - cookie.pull <= 0) return false;
+          cookie.pull = Math.min(spread, cookie.pull + op.amt);
+          if (spread - cookie.pull < 0.001) cookie.pull = spread; // within a hair is back in shape
           return true;
         }
         case 'ice': {
@@ -160,6 +164,7 @@ const KitchenMatch = (() => {
       if (op.k === 'ice' && op.stroke) o = { ...op, stroke: { ...op.stroke, pts: thin(op.stroke.pts) } };
       if (op.k === 'top' && op.top) o = { ...op, top: { ...op.top, x: int(op.top.x), y: int(op.top.y), rot: Math.round((Number(op.top.rot) || 0) * 100) / 100 } };
       if (op.k === 'serve') o = { k: 'serve', at: Number.isFinite(op.at) ? op.at : at };
+      if (op.k === 'scoot') o = { k: 'scoot', i: op.i, cutter: op.cutter, amt: Math.round((Number(op.amt) || 0) * 1e4) / 1e4, at: Number.isFinite(op.at) ? op.at : at };
       if (!this.apply(this.me, o)) return null;
       const c = this.counters[this.me];
       c.n++;
@@ -168,13 +173,15 @@ const KitchenMatch = (() => {
 
     // ---------- the shared oven ----------
 
-    decide(k, who, tray) {
+    // A tray goes back in only while it's still warm: once it cools, its cookies are set.
+    decide(k, who, tray, at) {
       const c = this.counters[who];
       const tr = c?.trays[tray];
       if (!tr) return -1;
       if (k === 'in') {
         const has = c.cookies.some((_, i) => this.trayOf(i) === tray);
         if (c.served !== null || tr.slot !== -1 || !has) return -1;
+        if (tr.out !== null && at - tr.out > K.WARM_SEC) return -1;
         return this.oven.indexOf(null);
       }
       if (k === 'out') return tr.slot;
@@ -183,7 +190,7 @@ const KitchenMatch = (() => {
 
     bakeOut(tr, at) {
       const dt = Math.max(0, at - tr.since);
-      tr.bake += dt / K.BAKE.SEC;
+      tr.bake = K.bakeAfter(tr.bake, dt);
       tr.spread = Math.min(1, tr.spread + dt * K.SPREAD_PER_SEC);
     }
 
@@ -192,11 +199,11 @@ const KitchenMatch = (() => {
       if (!tr) return;
       if (k === 'in') {
         this.oven[slot] = { who, tray };
-        Object.assign(tr, { slot, since: at, pending: false });
+        Object.assign(tr, { slot, since: at, pending: false, out: null });
       } else if (k === 'out' && tr.slot >= 0) {
         this.bakeOut(tr, at);
         this.oven[tr.slot] = null;
-        Object.assign(tr, { slot: -1, pending: false });
+        Object.assign(tr, { slot: -1, pending: false, out: at });
       }
     }
 
@@ -207,13 +214,13 @@ const KitchenMatch = (() => {
       if (!tr || tr.pending || (k !== 'in' && k !== 'out')) return null;
       if (k === 'in' && this.counters[this.me].served !== null) return null;
       if (this.referee) {
-        const slot = this.decide(k, this.me, tray);
+        const slot = this.decide(k, this.me, tray, at);
         if (slot < 0) return null;
         const msg = { t: 'oven', k, who: this.me, tray, slot, at };
         this.applyOven(msg);
         return msg;
       }
-      if (k === 'in' ? tr.slot !== -1 || this.decide('in', this.me, tray) < 0 : tr.slot < 0) return null;
+      if (k === 'in' ? tr.slot !== -1 || this.decide('in', this.me, tray, at) < 0 : tr.slot < 0) return null;
       tr.pending = true;
       return { t: 'oven?', k, who: this.me, tray, q: ++this.q };
     }
@@ -230,7 +237,7 @@ const KitchenMatch = (() => {
       }
       if (msg.t === 'oven?') {
         if (!this.referee || them === this.me || !this.counters[them]) return null;
-        const slot = this.decide(msg.k, them, msg.tray);
+        const slot = this.decide(msg.k, them, msg.tray, at);
         if (slot < 0) return { t: 'oven-no', k: msg.k, who: them, tray: msg.tray, q: msg.q };
         const out = { t: 'oven', k: msg.k, who: them, tray: msg.tray, slot, at };
         this.applyOven(out);
@@ -256,17 +263,61 @@ const KitchenMatch = (() => {
       const tr = this.counters[who].trays[tray];
       if (tr.slot < 0) return { bake: tr.bake, spread: tr.spread };
       const dt = Math.max(0, at - tr.since);
-      return { bake: tr.bake + dt / K.BAKE.SEC, spread: Math.min(1, tr.spread + dt * K.SPREAD_PER_SEC) };
+      return { bake: K.bakeAfter(tr.bake, dt), spread: Math.min(1, tr.spread + dt * K.SPREAD_PER_SEC) };
     }
 
-    // `who`'s cookies as the art draws them (CookieArt's cookie object).
+    // How long a tray out of the oven stays warm (soft enough to scoot), in seconds; 0 in the oven, before it's baked,
+    // and once it has cooled.
+    warmLeft(who, tray, at) {
+      const tr = this.counters[who]?.trays[tray];
+      if (!tr || tr.slot !== -1 || tr.pending || tr.out === null || !Number.isFinite(at)) return 0;
+      return Math.max(0, Math.min(K.WARM_SEC, K.WARM_SEC - (at - tr.out)));
+    }
+
+    // `who`'s cookies as the art draws them (CookieArt's cookie object). A cookie's spread is its tray's, less what
+    // scooting pulled back in.
     cookiesOf(who, at) {
       const c = this.counters[who];
       if (!c) return [];
       return c.cookies.map((k, i) => {
         const { bake, spread } = this.trayNow(who, this.trayOf(i), at);
-        return { dough: k.dough, shape: k.shape, seed: k.seed, bake, spread, icing: k.icing, flood: k.flood, toppings: k.toppings };
+        return { dough: k.dough, shape: k.shape, seed: k.seed, bake, spread: Math.max(0, spread - (k.pull || 0)), icing: k.icing, flood: k.flood, toppings: k.toppings };
       });
+    }
+
+    // What `who` should do next: { station, say, tray? } (the station it happens on, a line to show, the tray it's
+    // about). The oven comes first (a golden tray to take out, then a pale one to put back while it's warm), then warm
+    // cookies to shape, then trays still to bake, then decorating and the box.
+    nextStep(who, at) {
+      const c = this.counters[who];
+      if (c.served !== null) return { station: 'serve', say: 'Served! Waiting for the customer.' };
+      if (!c.dough) return { station: 'dough', say: 'Pick a dough.' };
+      const left = K.COUNT - c.cookies.length;
+      if (left > 0) return { station: 'dough', say: `Cut ${left} more cookie${left === 1 ? '' : 's'}: click the dough.` };
+      const trays = c.trays.map((tr, t) => ({ t, tr, bake: this.trayNow(who, t, at).bake })).filter((x) => c.cookies.some((_, i) => this.trayOf(i) === x.t));
+      const baking = trays.filter((x) => x.tr.slot >= 0).sort((a, b) => b.bake - a.bake);
+      if (baking.length && baking[0].bake >= K.BAKE.UNDER) {
+        const { t, bake } = baking[0];
+        const how = { dark: 'is getting dark', burnt: 'is burning' }[K.bakeLevel(bake)] || 'is golden';
+        return { station: 'oven', tray: t, say: `Tray ${t + 1} ${how}: take it out!` };
+      }
+      const pale = trays.find((x) => this.warmLeft(who, x.t, at) > 0 && x.tr.bake < K.BAKE.UNDER);
+      if (pale) return { station: 'oven', tray: pale.t, say: `Tray ${pale.t + 1} came out pale: put it back in while it’s warm.` };
+      const warm = trays.find((x) => this.warmLeft(who, x.t, at) > 0 && c.cookies.some((k, i) => this.trayOf(i) === x.t && x.tr.spread - k.pull > 0));
+      if (warm) return { station: 'shape', tray: warm.t, say: `Swirl the matching cutter around tray ${warm.t + 1}’s cookies while they’re warm.` };
+      const raw = trays.find((x) => x.tr.slot === -1 && x.tr.bake === 0);
+      if (raw) {
+        const wait = raw.tr.pending || !this.oven.includes(null);
+        return { station: 'oven', tray: raw.t, say: wait ? `Wait for a free oven slot for tray ${raw.t + 1}.` : `Put tray ${raw.t + 1} in the oven.` };
+      }
+      if (baking.length) {
+        const { t, bake } = baking[0];
+        if (trays.some((x) => x.tr.slot === -1 && !x.tr.pending && x.tr.bake > 0)) return { station: 'decorate', tray: t, say: `Decorate while tray ${t + 1} bakes.` };
+        return { station: 'oven', tray: t, say: `Tray ${t + 1} is baking: golden in ${Math.max(0, Math.ceil((K.BAKE.UNDER - bake) * K.BAKE.SEC))} s.` };
+      }
+      const done = c.cookies.filter((k) => k.icing.length || k.flood || k.toppings.length).length;
+      if (done < K.COUNT) return { station: 'decorate', say: `Decorate your cookies (${done} of ${K.COUNT}).` };
+      return { station: 'serve', say: 'Dress your box and serve it.' };
     }
 
     // What the judge (and the game's scorer) gets for one box: after serving, as served.
@@ -285,7 +336,7 @@ const KitchenMatch = (() => {
       const counters = {};
       for (const p of this.players) {
         const c = this.counters[p];
-        counters[p] = { dough: c.dough, served: c.served, n: c.n, style: c.style, trays: c.trays.map((t) => ({ bake: t.bake, spread: t.spread, slot: t.slot })), cookies: this.cookiesOf(p, at).map((k, i) => ({ ...k, x: c.cookies[i].x, y: c.cookies[i].y })) };
+        counters[p] = { dough: c.dough, served: c.served, n: c.n, style: c.style, trays: c.trays.map((t) => ({ bake: t.bake, spread: t.spread, slot: t.slot, out: t.out })), cookies: this.cookiesOf(p, at).map((k, i) => ({ ...k, x: c.cookies[i].x, y: c.cookies[i].y })) };
       }
       return JSON.parse(JSON.stringify({ order: this.order, oven: this.oven, counters }));
     }

@@ -15,7 +15,7 @@
 // It opens with its calendar door (main remembers it after the tree comes down). In the Christmas demo only Practice
 // works: a real invite in the view belongs to the real app, not to the demo.
 //
-// Window globals: $, el, toast (app.js).
+// Window globals: $, el, toast (app.js), KitchenScene (kitchen-scene.js).
 
 let kv = null; // the kitchen's view from main: { open, demo, status, fid, role, count, seed, me, them, names, tally, needsMe, canInvite, why, … }
 let ktShown = false;
@@ -246,7 +246,8 @@ function ktNoteCard() {
   const n = ktNote;
   const pop = ktPop();
   const actions = el('div', { className: 'kt-actions' });
-  if (n.kind === 'timeout') pop.append(el('p', { className: 'kt-ask', textContent: 'Couldn’t connect directly. A strict network can block this.' }));
+  if (n.kind === 'version') pop.append(el('p', { className: 'kt-ask', textContent: `${them}’s app is on a different version. Update both apps, then invite again.` }));
+  else if (n.kind === 'timeout') pop.append(el('p', { className: 'kt-ask', textContent: 'Couldn’t connect directly. A strict network can block this.' }));
   else if (n.kind === 'noanswer') pop.append(el('p', { className: 'kt-ask', textContent: `${them}’s app didn’t answer. It may be closed or asleep.` }));
   else pop.append(el('h2', { textContent: n.kind === 'left' ? `${them} left the kitchen` : `${them}’s connection dropped` }), el('p', { className: 'hint fine', textContent: 'It doesn’t count, so the season tally stays the same.' }));
   actions.append(ktBtn('Invite again', () => ktInvite()), ktBtn('Practice', () => ktPractice(), 'ghost'), ktBtn('Back', () => ktBack(), 'ghost'));
@@ -559,7 +560,7 @@ function ktAttach(net, link) {
 
 async function ktNetOpen(net) {
   if (ktNet !== net) return;
-  net.link.send({ t: 'hello', fid: net.fid, month: net.month });
+  net.link.send({ t: 'hello', fid: net.fid, month: net.month, v: KitchenRules.VERSION });
   if (net.mineHave !== undefined) net.link.send({ t: 'judge', have: net.mineHave });
   await net.link.syncClock();
   if (ktNet !== net) return;
@@ -579,6 +580,8 @@ function ktNetMsg(net, m) {
   switch (m.t) {
     case 'hello':
       if (m.fid !== net.fid) return net.link.close('closed');
+      // both windows have to play by the same rules (0.15.x sent no version: 1)
+      if ((m.v || 1) !== KitchenRules.VERSION) return net.link.close('version');
       net.hello = true;
       if (net.role === 'guest' && Number.isInteger(m.month)) net.month = m.month; // the host's month picks the order
       return ktNetReady(net);
@@ -650,7 +653,7 @@ function ktNetClosed(net, reason) {
   ktJudging = null;
   ktStopGame();
   ktResult = null;
-  ktNote = { kind: reason === 'left' ? 'left' : net.link?.isOpen ? 'dropped' : net.signaled || reason === 'failed' ? 'timeout' : 'noanswer', role: net.role };
+  ktNote = { kind: reason === 'version' ? 'version' : reason === 'left' ? 'left' : net.link?.isOpen ? 'dropped' : net.signaled || reason === 'failed' ? 'timeout' : 'noanswer', role: net.role };
   if (ktShown) ktRender();
 }
 
@@ -675,12 +678,7 @@ function ktIdle() {
   const c = $('kitchen-canvas');
   if (!c) return;
   const ctx = KitchenGame.fitCanvas(c);
-  ctx.fillStyle = '#FFF4E0';
-  ctx.fillRect(0, 0, 1000, 140);
-  ctx.fillStyle = '#E9C9A3';
-  ctx.fillRect(0, 140, 1000, 500);
-  ctx.fillStyle = '#4a251f';
-  ctx.fillRect(0, 138, 1000, 4);
+  KitchenScene.drawRoom(ctx);
   const doughs = KitchenRules.DOUGHS;
   CookieShapes.NAMES.slice(0, 6).forEach((shape, i) => {
     CookieArt.drawCookie(ctx, { dough: doughs[i].id, shape, seed: `idle${i}`, bake: 1, spread: 0.2, icing: [], flood: null, toppings: [] }, { x: 120 + i * 152, y: 560, size: 120 });

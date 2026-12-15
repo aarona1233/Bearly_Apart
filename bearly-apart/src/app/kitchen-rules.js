@@ -8,12 +8,20 @@ const KitchenRules = (() => {
   const PER_TRAY = 3;
   const TRAYS = 2;
   const OVEN_SLOTS = 2;
-  // bake: 0 is raw dough, 1 is perfectly golden (BAKE.SEC seconds in the oven).
-  const BAKE = { SEC: 45, RAW: 0.6, UNDER: 0.85, GOLDEN_HI: 1.2, BURNT: 1.45, RESHAPE_MAX: 1.0 };
-  const SPREAD_PER_SEC = 1 / 60;
-  const PATIENCE_SEC = 600;
-  const LATE_STEP_SEC = 120;
+  // bake: 0 is raw dough, UNDER and up is golden. It rises by 1 every BAKE.SEC seconds until golden (about a minute
+  // in), then slows to 1 every AFTER_SEC, so a tray stays golden for about another minute before it starts to darken.
+  const BAKE = { SEC: 70, AFTER_SEC: 172, RAW: 0.6, UNDER: 0.85, GOLDEN_HI: 1.2, BURNT: 1.45 };
+  const SPREAD_PER_SEC = 1 / 90;
+  const PATIENCE_SEC = 480;
+  const LATE_STEP_SEC = 60;
   const LATE_MAX = 3;
+  // A tray out of the oven stays warm (and soft enough to scoot back into shape) this long.
+  const WARM_SEC = 30;
+  // Scooting: swirling the matching cutter around a cookie. Each full turn pulls its edge in by PER_TURN of a full
+  // spread; one move carries at most STEP; only circling between R_MIN and R_MAX (512 box, around its centre) counts.
+  const SCOOT = { PER_TURN: 1 / 3, STEP: 0.05, R_MIN: 40, R_MAX: 360 };
+  // The kitchen's version on the link: both windows of a bake must have the same one.
+  const VERSION = 2;
   const SAMPLE_PX = 6;
   const CELL_PX = 24;
 
@@ -80,7 +88,7 @@ const KitchenRules = (() => {
     },
     stickers: ['heart', 'star', 'snowflake', 'holly', 'cane', 'dudu', 'bubu', 'gingerbread'],
     MAX_STICKERS: 3,
-    CUPS: { x0: 0.1, y0: 0.16, x1: 0.9, y1: 0.9 },
+    CUPS: { x0: 0.15, y0: 0.22, x1: 0.85, y1: 0.86 },
     // what counts toward the holiday and winter themes on the box itself
     HOLIDAY_NOTES: ['happy-holidays', 'merry-christmas', 'ho-ho-ho', 'seasons-eatings', 'warm-wishes'],
     THEMED: ['holiday', 'winter'],
@@ -171,6 +179,15 @@ const KitchenRules = (() => {
   }
   const bakeScore = (bake) => LEVEL_SCORE[bakeLevel(bake)];
 
+  // A tray's bake after `sec` more seconds in the oven: quick until golden, slow after.
+  function bakeAfter(bake, sec) {
+    const dt = Math.max(0, sec);
+    if (bake >= BAKE.UNDER) return bake + dt / BAKE.AFTER_SEC;
+    const toGolden = (BAKE.UNDER - bake) * BAKE.SEC;
+    if (dt <= toGolden) return bake + dt / BAKE.SEC;
+    return BAKE.UNDER + (dt - toGolden) / BAKE.AFTER_SEC;
+  }
+
   // A stroke's points every SAMPLE_PX along it, so a slow stroke and a fast one weigh the same.
   function samples(pts) {
     if (!pts || !pts.length) return [];
@@ -209,6 +226,18 @@ const KitchenRules = (() => {
     const onCookie = on / pts.length;
     const blobs = piled / pts.length;
     return { onCookie, blobs, neat: onCookie * (1 - Math.min(0.5, blobs)) };
+  }
+
+  // How far the pointer went around the cookie's centre (256, 256) going from a to b, in radians (never negative);
+  // 0 when either point is outside the ring where swirling counts.
+  function sweep(ax, ay, bx, by) {
+    const ra = Math.hypot(ax - 256, ay - 256);
+    const rb = Math.hypot(bx - 256, by - 256);
+    if (ra < SCOOT.R_MIN || ra > SCOOT.R_MAX || rb < SCOOT.R_MIN || rb > SCOOT.R_MAX) return 0;
+    let d = Math.atan2(by - 256, bx - 256) - Math.atan2(ay - 256, ax - 256);
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d <= -Math.PI) d += 2 * Math.PI;
+    return Math.abs(d);
   }
 
   const themeOf = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
@@ -326,7 +355,7 @@ const KitchenRules = (() => {
     return pickOf(rng(`${seed}:line:${s.total}`), lines);
   }
 
-  return { BOX, DEFAULT_STYLE, COUNT, PER_TRAY, TRAYS, OVEN_SLOTS, BAKE, SPREAD_PER_SEC, PATIENCE_SEC, LATE_STEP_SEC, LATE_MAX, DOUGHS, ICING, TOPPINGS, THEMES, REQUESTS, CUSTOMERS, rng, orderFor, bakeLevel, bakeScore, samples, neatness, themeOf, onRim, cleanStyle, facts, dressLift, score, blend, winnerOf, line };
+  return { BOX, DEFAULT_STYLE, COUNT, PER_TRAY, TRAYS, OVEN_SLOTS, BAKE, SPREAD_PER_SEC, PATIENCE_SEC, LATE_STEP_SEC, LATE_MAX, WARM_SEC, SCOOT, VERSION, DOUGHS, ICING, TOPPINGS, THEMES, REQUESTS, CUSTOMERS, rng, orderFor, bakeLevel, bakeScore, bakeAfter, samples, sweep, neatness, themeOf, onRim, cleanStyle, facts, dressLift, score, blend, winnerOf, line };
 })();
 
 if (typeof module !== 'undefined') module.exports = KitchenRules;

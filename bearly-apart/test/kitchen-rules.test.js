@@ -24,6 +24,14 @@ test('bake levels follow the thresholds', () => {
   assert.deepStrictEqual([0.3, 0.7, 1.0, 1.3, 1.6].map(K.bakeScore), [1, 3, 5, 3, 1]);
 });
 
+test('a tray turns golden after about a minute and stays golden about a minute more', () => {
+  const at = (sec) => K.bakeLevel(K.bakeAfter(0, sec));
+  assert.deepStrictEqual([at(40), at(58), at(61), at(118), at(125), at(160), at(165)], ['raw', 'under', 'golden', 'golden', 'dark', 'dark', 'burnt']);
+  // a tray taken out and put back bakes the same as one left in
+  assert.ok(Math.abs(K.bakeAfter(K.bakeAfter(0, 40), 50) - K.bakeAfter(0, 90)) < 1e-12);
+  assert.strictEqual(K.bakeAfter(0.5, 0), 0.5);
+});
+
 test('icing inside the cookie is neat', () => {
   const n = K.neatness(cookie({ icing: [{ color: 'white', width: 's', pts: ring(150) }] }));
   assert.ok(n.onCookie > 0.99);
@@ -132,7 +140,7 @@ test('an empty box scores the minimum without throwing', () => {
 test('late serving costs points', () => {
   const order = { dough: 'sugar', count: 6, theme: 'winter', request: 'soft' };
   const late = (sec) => K.score(K.facts([cookie()], order, sec), order).late;
-  assert.deepStrictEqual([late(600), late(840), late(2000)], [0, 2, 3]);
+  assert.deepStrictEqual([late(480), late(600), late(2000)], [0, 2, 3]);
 });
 
 test('winnerOf breaks ties by icing, then the AI, then the coin', () => {
@@ -209,4 +217,18 @@ test('dressing the box lifts presentation by at most 1', () => {
   const halfFull = K.score(K.facts(half, order, 100, K.cleanStyle({ pattern: 'stars', note: 'xoxo', stickers: [{ kind: 'star', x: 0.03, y: 0.5 }] })), order).presentation;
   assert.strictEqual(halfFull - halfBare, 1, 'a box can tip a middling set up a grade');
   assert.ok(full <= 5);
+});
+
+test('sweep measures circling around the centre', () => {
+  const at = (a, r = 150) => [256 + Math.cos(a) * r, 256 + Math.sin(a) * r];
+  assert.ok(Math.abs(K.sweep(...at(0), ...at(Math.PI / 2)) - Math.PI / 2) < 1e-9, 'a quarter turn');
+  assert.ok(Math.abs(K.sweep(...at(3), ...at(-3)) - (2 * Math.PI - 6)) < 1e-9, 'wraps past half a turn');
+  assert.strictEqual(K.sweep(...at(0, 20), ...at(1)), 0, 'too close to the middle');
+  assert.strictEqual(K.sweep(...at(0), ...at(1, 400)), 0, 'too far out');
+});
+
+test('stickers fit on the wider rim', () => {
+  assert.ok(K.onRim(0.1, 0.5));
+  assert.ok(K.onRim(0.5, 0.15));
+  assert.ok(!K.onRim(0.2, 0.5));
 });
