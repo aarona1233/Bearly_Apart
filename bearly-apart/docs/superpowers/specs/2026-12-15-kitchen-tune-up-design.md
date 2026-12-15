@@ -58,8 +58,8 @@ cookie-art reads the colour names once when it loads, so every name falls back t
 the rules first, and have cookie-art look the names up when it draws.
 
 **Background.** Drawn in code in the same style as the cookies, rather than as a picture file. That keeps one look
-and needs no new asset. Three versions are drawn on the practice page for Aaron to pick from, and the game uses one of
-them.
+and needs no new asset. Three versions were drawn on the practice page, and Aaron picked the tiled one. The other two
+were removed.
 
 ## The design
 

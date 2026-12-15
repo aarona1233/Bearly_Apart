@@ -12,7 +12,6 @@ const KitchenScene = (() => {
   const W = 1000;
   const H = 640;
   const WALL = 140;
-  const ROOMS = ['tiles', 'cosy', 'cabin'];
   const TAU = Math.PI * 2;
 
   // the same little random numbers every frame, so the wood grain doesn't crawl
@@ -49,39 +48,6 @@ const KitchenScene = (() => {
     // a soft shine on the glaze
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     for (let row = 0, y = 0; y < WALL; y += 24, row++) for (let x = row % 2 ? -25 : 0; x < W; x += 50) ctx.fillRect(x + 6, y + 4, 14, 3);
-  }
-
-  function wallCosy(ctx) {
-    ctx.fillStyle = '#F9E9E2';
-    ctx.fillRect(0, 0, W, WALL);
-    ctx.fillStyle = '#EDB3AB';
-    for (let x = 10; x < W; x += 46) ctx.fillRect(x, 0, 14, WALL);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let x = 40; x < W; x += 46) for (let y = 16; y < WALL; y += 30) {
-      ctx.beginPath();
-      ctx.arc(x, y + ((x / 46) % 2 ? 15 : 0), 3, 0, TAU);
-      ctx.fill();
-    }
-  }
-
-  function wallCabin(ctx) {
-    const r = rng(7);
-    for (let i = 0, y = 0; y < WALL; y += 28, i++) {
-      ctx.fillStyle = i % 2 ? '#B27D52' : '#A67049';
-      ctx.fillRect(0, y, W, 28);
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.fillRect(0, y + 3, W, 4);
-      ctx.fillStyle = 'rgba(74,37,31,0.35)';
-      ctx.fillRect(0, y + 25, W, 3);
-      for (let k = 0; k < 6; k++) {
-        const x = r() * W;
-        ctx.strokeStyle = 'rgba(74,37,31,0.4)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(x, y + 14, 7, 4, 0, 0, TAU);
-        ctx.stroke();
-      }
-    }
   }
 
   // Fairy lights along the top of the wall.
@@ -134,58 +100,12 @@ const KitchenScene = (() => {
     return '#B98552';
   }
 
-  function counterMint(ctx) {
-    for (let i = 0, y = WALL; y < H; y += 62, i++) {
-      ctx.fillStyle = i % 2 ? '#CFE6DA' : '#C5E0D2';
-      ctx.fillRect(0, y, W, 62);
-      ctx.fillStyle = 'rgba(74,37,31,0.14)';
-      ctx.fillRect(0, y + 59, W, 3);
-      ctx.fillStyle = 'rgba(74,37,31,0.25)';
-      for (let x = 40 + (i % 2) * 120; x < W; x += 240) {
-        ctx.beginPath();
-        ctx.arc(x, y + 31, 2.2, 0, TAU);
-        ctx.fill();
-      }
-    }
-    return '#8FBFA6';
-  }
-
-  function counterWalnut(ctx) {
-    const r = rng(11);
-    for (let i = 0, y = WALL; y < H; y += 56, i++) {
-      ctx.fillStyle = i % 2 ? '#8A5A3B' : '#7F5236';
-      ctx.fillRect(0, y, W, 56);
-      ctx.strokeStyle = 'rgba(255,220,180,0.12)';
-      ctx.lineWidth = 2;
-      for (let g = 0; g < 4; g++) {
-        const gy = y + 8 + r() * 40;
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.bezierCurveTo(300, gy + 6, 700, gy - 6, W, gy + 2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(30,16,10,0.35)';
-      ctx.fillRect(0, y + 54, W, 2);
-    }
-    // a dusting of flour
-    for (let k = 0; k < 5; k++) {
-      const [x, y, s] = [80 + r() * 840, WALL + 60 + r() * 380, 50 + r() * 60];
-      const g = ctx.createRadialGradient(x, y, 0, x, y, s);
-      g.addColorStop(0, 'rgba(255,255,255,0.28)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - s, y - s, s * 2, s * 2);
-    }
-    return '#5E3B26';
-  }
-
   // The whole room behind the game: the wall with its lights, the counter's front lip, and the counter top.
-  function drawRoom(ctx, kind = KitchenScene.room) {
-    const k = ROOMS.includes(kind) ? kind : ROOMS[0];
+  function drawRoom(ctx) {
     ctx.save();
-    ({ tiles: wallTiles, cosy: wallCosy, cabin: wallCabin })[k](ctx);
+    wallTiles(ctx);
     lights(ctx);
-    const lip = ({ tiles: counterBlock, cosy: counterMint, cabin: counterWalnut })[k](ctx);
+    const lip = counterBlock(ctx);
     // the counter's edge against the wall, and a soft shadow it casts on the counter top
     ctx.fillStyle = lip;
     ctx.fillRect(0, WALL - 4, W, 14);
@@ -479,5 +399,5 @@ const KitchenScene = (() => {
     }
   }
 
-  return { ROOMS, room: 'tiles', WALL, OVEN, slotRect, drawRoom, drawOven, ring, drawCutter, steam, button, chime };
+  return { WALL, OVEN, slotRect, drawRoom, drawOven, ring, drawCutter, steam, button, chime };
 })();
