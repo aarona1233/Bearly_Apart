@@ -20,7 +20,7 @@ const { localDate } = require('./booth');
 const { TreeSession } = require('./tree-session');
 const advent = require('./advent');
 const snowman = require('./snowman');
-const { KINDS: ORNAMENT_KINDS, doorLabel, dateName, LAST_DAY } = require('./tree');
+const { KINDS: ORNAMENT_KINDS, doorLabel, dateName, LAST_DAY, said: ornamentSaid } = require('./tree');
 const { Relay } = require('./relay');
 const { IMessageWatcher } = require('./imessage');
 const { Guard } = require('./guard');
@@ -1459,7 +1459,9 @@ function fightWindowClosed() {
 // What the delivery scene says about one ornament ("hung a 🔔 bell on") or little animal ("put a 🐧 penguin by").
 function hangVars(kind) {
   const k = ORNAMENT_KINDS[kind] || { name: kind, emoji: '🎄' };
-  return { ornName: k.name, ornEmoji: k.emoji, ornHung: `${k.skirt ? 'put' : 'hung'} a ${k.emoji} ${k.name} ${k.skirt ? 'by' : 'on'}`, ornSaid: `${k.skirt ? 'brought you' : 'hung'} a ${k.name}` };
+  const known = !!ORNAMENT_KINDS[kind];
+  const named = (emoji) => (known ? ornamentSaid(kind, emoji) : `a ${emoji ? `${k.emoji} ` : ''}${k.name}`);
+  return { ornName: k.name, ornEmoji: k.emoji, ornHung: `${k.skirt ? 'put' : 'hung'} ${named(true)} ${k.skirt ? 'by' : 'on'}`, ornSaid: `${k.skirt ? 'brought you' : 'hung'} ${named(false)}` };
 }
 
 // The Send tab's Christmas card: how far it is to Christmas, and what's waiting in the Christmas room (today's door,
@@ -1536,7 +1538,7 @@ function treeAction(a) {
   // The door editor (tester only): what's behind every door, and saving it.
   if (a?.type === 'doors-get') {
     if (!st().testerUnlocked) return { ok: false, error: 'locked' };
-    return { ok: true, doors: advent.cleanContents(loadDoors()), ornaments: Object.keys(ORNAMENT_KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half', advent.BONUS_GIFTS), source: !app.isPackaged };
+    return { ok: true, doors: advent.cleanContents(loadDoors()), ornaments: Object.keys(ORNAMENT_KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half', advent.BONUS_GIFTS), more: advent.MORE, source: !app.isPackaged };
   }
   if (a?.type === 'doors-save') {
     if (!st().testerUnlocked) return { ok: false, error: 'locked' };

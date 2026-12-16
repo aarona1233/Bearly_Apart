@@ -3,6 +3,9 @@ const assert = require('node:assert');
 const T = require('../src/main/tree');
 const A = require('../src/main/advent');
 const { TreeSession } = require('../src/main/tree-session');
+const PLUSH = ['mr-teddy', 'bear', 'cluster', 'boiled-egg', 'earmuff-buddies', 'mr-peanut'];
+// A door without the plush ornaments (0.15.3) Santa added on top, for comparing the shipped doors with the defaults.
+const noPlush = (c) => c && { ...c, more: (c.more || []).filter((m) => !PLUSH.includes(m)).length ? c.more.filter((m) => !PLUSH.includes(m)) : undefined };
 
 // Test doors: one ornament per door pinned to season days 1..25 (so door 6 has the bell, door 17 the heart halves),
 // two snow days and a note, and the star on 28 (Christmas Eve). No lights door, so the lights come by date.
@@ -289,9 +292,9 @@ test('the default doors: 29, the locket on Nov 27, the lights on Nov 28, every o
   const all = Object.keys(T.KINDS).filter((k) => !k.startsWith('heart-')).concat('heart-half');
   assert.deepStrictEqual([...given].sort(), all.sort(), 'every ornament and animal is behind some door');
   assert.ok(contents.filter((c) => c.more?.length).length >= 10, 'plenty of doors with a second surprise');
-  // extras: known, each once, never the door's own, at most 3
-  const [m] = A.cleanContents([{ kind: 'ornament', item: 'bell', more: ['bell', 'goose', 'goose', 'nope', 'penguin', 'rudolph', 'holly'] }], Object.keys(T.KINDS));
-  assert.deepStrictEqual(m.more, ['goose', 'penguin', 'rudolph']);
+  // extras: known, each once, never the door's own, at most 4
+  const [m] = A.cleanContents([{ kind: 'ornament', item: 'bell', more: ['bell', 'goose', 'goose', 'nope', 'penguin', 'rudolph', 'holly', 'wreath'] }], Object.keys(T.KINDS));
+  assert.deepStrictEqual(m.more, ['goose', 'penguin', 'rudolph', 'holly']);
   assert.strictEqual(A.cleanContents([{ kind: 'ornament', item: 'bell', more: [] }])[0].more, undefined);
   // The snowman yard: behind Dec 9 in these default doors (the shipped doors.dat moves it to Dec 5, see the next
   // test), with the bell and gold bell from Santa; the doors already opened keep what they had.
@@ -322,9 +325,9 @@ test('the shipped doors: the snowman yard is Dec 5 for Aaron and Yimei, every ot
   assert.deepStrictEqual(shipped[s[9]].more, ['bell', 'gold-bell']);
   // 0.13.1 swapped two entries of the list (not a pin, which would reshuffle every door): only Dec 5 and Dec 9 moved
   const moved = [];
-  for (let day = 1; day <= 29; day++) if (JSON.stringify(shipped[s[day]]) !== JSON.stringify(defaults[d[day]])) moved.push(day);
+  for (let day = 1; day <= 29; day++) if (JSON.stringify(noPlush(shipped[s[day]])) !== JSON.stringify(noPlush(defaults[d[day]]))) moved.push(day);
   assert.deepStrictEqual(moved, [9, 13]);
-  assert.deepStrictEqual(shipped[s[13]], defaults[d[9]], 'Dec 9 has the door Dec 5 had');
+  assert.deepStrictEqual(JSON.stringify(noPlush(shipped[s[13]])), JSON.stringify(noPlush(defaults[d[9]])), 'Dec 9 has the door Dec 5 had');
   // the snowball fight took over one ornament door in place (no other door moved), on a day still to come
   const fd = A.fightDay(shipped, s);
   assert.ok(fd > 9, 'the fight door comes after the yard’s');
@@ -649,7 +652,7 @@ test('kitchen door placement skips the fight door, pinned and moved doors, and f
   const { contents, byDay } = plainCalendar();
   contents[release + 3] = { kind: 'fight', more: ['x'] };
   contents[release + 4] = { ...contents[release + 4], pin: release + 4 };
-  contents[release + 6] = { kind: 'ornament', item: 'full', more: ['a', 'b', 'c'] };
+  contents[release + 6] = { kind: 'ornament', item: 'full', more: ['a', 'b', 'c', 'd'] };
   contents[release + 7] = { kind: 'snow' };
   assert.strictEqual(A.pickKitchenDay(contents, byDay, release, [release + 5]), release + 8);
 });
@@ -672,4 +675,52 @@ test('withKitchenDoor swaps one ornament door for the kitchen in place, its orna
   assert.strictEqual(out[7].title, A.KITCHEN_DOOR.door.title);
   for (let i = 0; i < contents.length; i++) if (i !== 7) assert.deepStrictEqual(out[i], contents[i]);
   assert.throws(() => A.withKitchenDoor([{ kind: 'note' }], 0));
+});
+
+
+test('the plush ornaments are drawn', () => {
+  const TreeArt = require('../src/app/tree-art.js');
+  for (const id of PLUSH) assert.ok(TreeArt.KINDS.includes(id), `${id} has a drawing`);
+});
+
+test('the plush kinds have their names', () => {
+  const names = PLUSH.map((id) => T.KINDS[id]?.name);
+  assert.deepStrictEqual(names, ['Mr. Teddy', 'Bear', 'Cluster', 'boiled egg', 'earmuff buddies', 'Mr. Peanut']);
+  for (const id of PLUSH) assert.strictEqual(T.KINDS[id].colors, 1);
+});
+
+test('a door can hold four extras', () => {
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const [d] = A.cleanContents([{ kind: 'ornament', item: 'bell', more: ['holly', 'goose', 'cluster', 'bear', 'penguin'] }], kinds);
+  assert.deepStrictEqual(d.more, ['holly', 'goose', 'cluster', 'bear']);
+});
+
+test('the shipped doors bring each plushie once, after Dec 15', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const kinds = Object.keys(T.KINDS).concat('heart-half');
+  const shipped = A.cleanContents(A.decode(fs.readFileSync(path.join(__dirname, '..', 'assets', 'advent', 'doors.dat'), 'utf8')), kinds);
+  const s = A.order(shipped, A.seedFor(['aaron', 'yimei'], 2026));
+  for (const id of PLUSH) {
+    const days = [];
+    for (let day = 1; day <= A.DOORS; day++) {
+      const c = shipped[s[day]];
+      if (c.item === id || (c.more || []).includes(id)) days.push(day);
+    }
+    assert.strictEqual(days.length, 1, `${id} is behind exactly one door`);
+    assert.ok(days[0] > 19, `${id} comes after today's door`);
+    assert.ok(shipped[s[days[0]]].item !== id, `${id} comes from Santa`);
+  }
+});
+
+test('names read right in a sentence: the plushies by name, the earmuff buddies with "the"', () => {
+  assert.deepStrictEqual(['mr-teddy', 'bear', 'cluster', 'mr-peanut', 'earmuff-buddies', 'boiled-egg', 'bell'].map((k) => T.said(k)), ['Mr. Teddy', 'Bear', 'Cluster', 'Mr. Peanut', 'the earmuff buddies', 'a boiled egg', 'a bell']);
+  assert.strictEqual(T.said('earmuff-buddies', true), 'the 🎧 earmuff buddies');
+  assert.strictEqual(T.said('mr-teddy', true), '🧸 Mr. Teddy');
+});
+
+test('Santa stays long enough for his last extra to pop', () => {
+  const C = require('../src/app/calendar-art.js');
+  assert.strictEqual(C.santaMs(1), C.EVENT_MS.santa);
+  for (const n of [2, 3, 4]) assert.ok(C.santaMs(n) >= 1700 + (2900 / n) * (n - 1) + 1750, `${n} extras`);
 });

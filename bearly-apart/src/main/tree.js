@@ -53,6 +53,14 @@ const KINDS = {
   snowman: { name: 'snowman', emoji: '⛄', colors: 1, day: 19 },
   reindeer: { name: 'reindeer', emoji: '🦌', colors: 2, day: 20 },
   cocoa: { name: 'hot cocoa', emoji: '☕', colors: 2, day: 21 },
+  // Plush ornaments (0.15.3), drawn from Aaron's photos of six plushies. Santa brings them behind the last doors.
+  // `article` is what goes before the name in a sentence: nothing for the ones with names, "the" for the pair.
+  'mr-teddy': { name: 'Mr. Teddy', emoji: '🧸', colors: 1, day: 16, article: '' },
+  bear: { name: 'Bear', emoji: '🐻', colors: 1, day: 17, article: '' },
+  cluster: { name: 'Cluster', emoji: '🐥', colors: 1, day: 18, article: '' },
+  'boiled-egg': { name: 'boiled egg', emoji: '🥚', colors: 1, day: 19 },
+  'earmuff-buddies': { name: 'earmuff buddies', emoji: '🎧', colors: 1, day: 20, article: 'the' },
+  'mr-peanut': { name: 'Mr. Peanut', emoji: '🥜', colors: 1, day: 21, article: '' },
   // Picture ornaments and little animals (0.12.1), cut from the Sort art (tools/import-tree-items.py). The animals
   // sit round the tree skirt instead of hanging (skirt: true).
   'snow-buddy': { name: 'snow buddy', emoji: '⛄', colors: 1, day: 17, pic: true },
@@ -93,6 +101,15 @@ const KINDS = {
   'teddy-tree': { name: 'teddy with a tree', emoji: '🧸', colors: 1, day: 20, pic: true, skirt: true },
   'teddy-sleepy': { name: 'sleepy teddy', emoji: '🧸', colors: 1, day: 21, pic: true, skirt: true },
 };
+
+// An ornament's name as it goes in a sentence ("a bell", "an …", "Mr. Teddy", "the earmuff buddies"), with its emoji
+// after the article when emoji is true ("a 🔔 bell").
+function said(kind, emoji = false) {
+  const k = KINDS[kind];
+  if (!k) return `a ${kind}`;
+  const article = k.article ?? (/^[aeiou]/i.test(k.name) ? 'an' : 'a');
+  return [article, emoji ? k.emoji : '', k.name].filter(Boolean).join(' ');
+}
 
 // Little animals go on the skirt spots, everything else on the branch hooks.
 const isSkirt = (kind) => !!KINDS[kind]?.skirt;
@@ -418,6 +435,7 @@ function fingerprint(state) {
 }
 
 module.exports = {
+  said,
   DAY_MS,
   SLOTS,
   SKIRT,

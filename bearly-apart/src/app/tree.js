@@ -567,10 +567,10 @@ function calClick(d) {
 let trSantaPending = 0;
 function calSanta(d, more) {
   trFxTimers.forEach(clearTimeout);
-  const ms = CalendarArt.EVENT_MS.santa;
+  const ms = CalendarArt.santaMs(more.length);
   // Straight into the event: the door is already open.
   const t0 = performance.now() - CalendarArt.EVENT_AT;
-  trFx = { d, t0, type: 'santa', follow: more.length, end: t0 + CalendarArt.EVENT_AT + ms };
+  trFx = { d, t0, type: 'santa', follow: more.length, ms, end: t0 + CalendarArt.EVENT_AT + ms };
   calLayer();
   trFxTimers.push(
     setTimeout(() => {
@@ -631,7 +631,7 @@ function calRewardCard(door) {
   // What Santa brought on top (once his sleigh has been).
   const more = trSantaPending === door.d ? [] : r.more || [];
   if (more.length) {
-    const names = more.map((m) => `${/^[aeiou]/.test(m.name) ? 'an' : 'a'} ${m.name}${m.part ? ' for your snowman' : ''}`);
+    const names = more.map((m) => `${m.said || `${/^[aeiou]/.test(m.name) ? 'an' : 'a'} ${m.name}`}${m.part ? ' for your snowman' : ''}`);
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
     const where = more.every((m) => m.part) ? 'your snowman box' : more.some((m) => m.part) ? 'your boxes' : 'your box';
     body.append(el('p', { className: 'cal-santa', textContent: `🎅 Santa came by too: ${list}. ${more.length > 1 ? 'They’re' : 'It’s'} in ${where}.` }));
@@ -732,8 +732,8 @@ function calEditor() {
       const item = el('select');
       for (const o of r.ornaments) item.append(el('option', { value: o, textContent: ornName(o) }));
       item.value = d.item || r.ornaments[0];
-      // up to three extras from Santa
-      const extras = [0, 1, 2].map((k) => {
+      // the extras from Santa: as many pickers as a door can hold
+      const extras = Array.from({ length: r.more || 3 }, (_, k) => k).map((k) => {
         const s = el('select', { title: 'Santa brings this too' });
         s.append(el('option', { value: '', textContent: k ? '…and' : '🎅 + Santa' }));
         for (const o of r.ornaments) s.append(el('option', { value: o, textContent: `🎅 ${ornName(o)}` }));

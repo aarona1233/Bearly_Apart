@@ -106,7 +106,7 @@ class TreeSession {
     }
     const kind = item === 'heart-half' ? T.halfFor(this.config().me.character) : item;
     const k = T.KINDS[kind];
-    return { item: kind, c: T.colorOf(T.itemId(this.me(), kind), this.people()), name: k?.name, emoji: k?.emoji, skirt: !!k?.skirt };
+    return { item: kind, c: T.colorOf(T.itemId(this.me(), kind), this.people()), name: k?.name, said: k ? T.said(kind) : undefined, emoji: k?.emoji, skirt: !!k?.skirt };
   }
 
   // What's behind a door, as this person sees it (their own extra line, if Aaron wrote one for them), with what

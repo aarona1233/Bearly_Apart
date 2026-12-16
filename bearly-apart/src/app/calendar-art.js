@@ -625,6 +625,9 @@ const CalendarArt = (() => {
   const SPECIAL = { [24 + DEC]: 'star', [LAST]: 'mistletoe' };
   const eventFor = (day) => SPECIAL[day] || CYCLE[(day - 1) % CYCLE.length];
   const EVENT_MS = { snowman: 4200, chimney: 4500, nibble: 5600, lights: 4200, 'shooting-star': 3600, dance: 5200, snowstorm: 5200, boba: 4800, star: 6500, santa: 5000, snowball: 6200, gingerbread: 5200, mistletoe: 5400, goodnight: 6000, plop: 4600, letter: 5000 };
+  // Santa's event with n extras popping out of the door: long enough for the last pop (each starts at 1700 +
+  // k * 2900 / n ms and takes about 1750) to finish before the card comes up.
+  const santaMs = (n) => (n > 1 ? Math.max(EVENT_MS.santa, Math.ceil(1700 + (2900 / n) * (n - 1) + 1800)) : EVENT_MS.santa);
 
   // What the opened doors have left on the house so far.
   function progress(spec) {
@@ -1653,12 +1656,12 @@ const CalendarArt = (() => {
     const fx = opts.fx || null;
     const e = fx ? t - fx.t0 : -1; // ms since the click
     const ev = fx ? e - EVENT_AT : -1; // ms into the day's event
-    const evOn = fx && ev >= 0 && ev <= (EVENT_MS[fx.type] || 4000);
+    const evOn = fx && ev >= 0 && ev <= (fx.ms || EVENT_MS[fx.type] || 4000);
     const grow = (type) => (fx && fx.type === type ? Math.max(0, Math.min(1, ev / 900)) : null);
     const prog = progress(spec);
     ctx.save();
     if (opts.scale) ctx.scale(opts.scale, opts.scale);
-    const ms = fx ? EVENT_MS[fx.type] || 4000 : 0;
+    const ms = fx ? fx.ms || EVENT_MS[fx.type] || 4000 : 0;
     const fade = evOn ? Math.max(0, Math.min(1, ev / 800, (ms - ev) / 800)) : 0;
     // The moon lives on the village backdrop (its glow would be cut off at this canvas's edge); still pictures
     // without a backdrop draw it here.
@@ -1770,7 +1773,7 @@ const CalendarArt = (() => {
     return ev < 0 || ev > ms ? 0 : Math.max(0, Math.min(1, ev / 800, (ms - ev) / 800));
   }
 
-  return { W, H, DOORS, HOME, EVENT_AT, EVENT_MS, HOUSES, DOOR_SETS, load, drawCalendar, drawBackdrop, darkness, doorAt, icon, extraIcon, eventFor, eventText, eventBears, progress, momentMs };
+  return { santaMs, W, H, DOORS, HOME, EVENT_AT, EVENT_MS, HOUSES, DOOR_SETS, load, drawCalendar, drawBackdrop, darkness, doorAt, icon, extraIcon, eventFor, eventText, eventBears, progress, momentMs };
 })();
 
 if (typeof module !== 'undefined') module.exports = CalendarArt;

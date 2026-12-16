@@ -95,6 +95,12 @@ const TreeArt = (() => {
     snowman: ['p'],
     reindeer: ['p', 'a'],
     cocoa: ['p'],
+    'mr-teddy': [],
+    bear: [],
+    cluster: [],
+    'boiled-egg': [],
+    'earmuff-buddies': [],
+    'mr-peanut': [],
     // (the picture ornaments keep their own colours: only finish and size)
   };
   const PATTERNED = new Set(['bauble-zigzag', 'bauble-stripe', 'bauble-dots']);
@@ -1120,6 +1126,324 @@ const TreeArt = (() => {
     loop(ctx, 206, C.gold, 22);
   }
 
+  // ---------- plush ornaments (0.15.3) ----------
+  // Six plushies from Aaron's photos, drawn soft: a furry edge, fur marks inside, and bead eyes. They keep their own
+  // colours (only finish and size change), and each hangs from a red ribbon loop.
+  const PLUSH = {
+    teddy: '#C9A27C', dteddy: '#B8916B', lteddy: '#E6CBAE',
+    bear: '#C08A4E', dbear: '#AE7A41', lbear: '#DDB27E',
+    duck: '#FFF6DA', dduck: '#EEDFB2', bill: '#F2B24C', dbill: '#D6922E',
+    egg: '#FFFFFF', degg: '#E9E4DA', yolk: '#F7C84A', dyolk: '#E3A42C',
+    nut: '#E4C08E', dnut: '#D4AE7A',
+    cord: '#A67C5A', dcord: '#87603F',
+    nose: '#3B2420', cheek: '#F5A3B1',
+  };
+
+  // The same few random numbers every time, so the fur doesn't change between draws.
+  function seeded(seed) {
+    let s = seed % 2147483647 || 1;
+    return () => (s = (s * 16807) % 2147483647) / 2147483647;
+  }
+
+  // An ellipse whose rim bumps in and out n times: a soft, furry edge.
+  function fuzzy(x, y, rx, ry, n = 20, amp = 0.05, rot = 0) {
+    const p = new Path2D();
+    const steps = n * 8;
+    const [c, s] = [Math.cos(rot), Math.sin(rot)];
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * Math.PI * 2;
+      const k = 1 + amp * Math.sin(t * n);
+      const ex = Math.cos(t) * rx * k;
+      const ey = Math.sin(t) * ry * k;
+      const px = x + ex * c - ey * s;
+      const py = y + ex * s + ey * c;
+      if (i) p.lineTo(px, py);
+      else p.moveTo(px, py);
+    }
+    p.closePath();
+    return p;
+  }
+
+  // Fur marks inside a shape: short shaggy strokes, or little curls for curly fur.
+  function fur(ctx, path, [x, y, w, h], color, count, seed, curly = false) {
+    const r = seeded(seed);
+    ctx.save();
+    ctx.clip(path);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = curly ? 5 : 4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const px = x + r() * w;
+      const py = y + r() * h;
+      ctx.beginPath();
+      if (curly) ctx.arc(px, py, 7 + r() * 4, r() * Math.PI, r() * Math.PI + Math.PI * 1.3);
+      else {
+        const a = -0.4 + r() * 0.8;
+        ctx.moveTo(px, py);
+        ctx.quadraticCurveTo(px + Math.sin(a) * 8, py + 8, px + Math.sin(a) * 4, py + 16);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // A round black bead eye with a glint.
+  function bead(ctx, x, y, r = 9) {
+    ctx.fillStyle = OL;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function smile(ctx, x, y, r, lw = 6) {
+    ctx.strokeStyle = OL;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.4, r, 0.35, Math.PI - 0.35);
+    ctx.stroke();
+  }
+
+  function cheeks(ctx, x1, x2, y, rx = 14, ry = 9) {
+    ctx.fillStyle = hexA(PLUSH.cheek, 0.85);
+    for (const x of [x1, x2]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // A brown corduroy leg hanging from (x, y), h long, with its foot at the bottom.
+  function cordLeg(ctx, x, y, h, rot = 0, w = 34) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    const leg = roundRect(-w / 2, 0, w, h, w / 2 - 2);
+    const foot = ellipse(0, h, w * 0.78, w * 0.55);
+    for (const [p, b] of [[leg, [-w / 2, 0, w, h]], [foot, [-w * 0.78, h - w * 0.55, w * 1.56, w * 1.1]]]) {
+      shape(ctx, p, PLUSH.cord, { shade: PLUSH.dcord, shine: false, lw: 9, bounds: b });
+      ctx.save();
+      ctx.clip(p);
+      ctx.strokeStyle = PLUSH.dcord;
+      ctx.lineWidth = 3;
+      for (let dx = -w; dx <= w; dx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(dx, -10);
+        ctx.lineTo(dx, h + w);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = OL;
+      ctx.stroke(p);
+    }
+    ctx.restore();
+  }
+
+  // A teddy's face: a lighter muzzle, a dark nose and a little mouth.
+  function teddyFace(ctx, y, eyeGap, light) {
+    bead(ctx, 256 - eyeGap, y - 10, 9);
+    bead(ctx, 256 + eyeGap, y - 10, 9);
+    shape(ctx, ellipse(256, y + 26, 38, 28), light, { shine: false, lw: 8 });
+    shape(ctx, ellipse(256, y + 15, 15, 11), PLUSH.nose, { shine: false, lw: 6 });
+    ctx.strokeStyle = OL;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(256, y + 25);
+    ctx.lineTo(256, y + 36);
+    ctx.moveTo(242, y + 40);
+    ctx.quadraticCurveTo(256, y + 46, 270, y + 40);
+    ctx.stroke();
+  }
+
+  // Mr. Teddy: the slimmer, lighter bear with soft shaggy fur.
+  function mrTeddy(ctx) {
+    const [f, df, lf] = [PLUSH.teddy, PLUSH.dteddy, PLUSH.lteddy];
+    for (const s of [-1, 1]) {
+      shape(ctx, fuzzy(256 + s * 70, 148, 34, 34, 12, 0.06), f, { shade: df, shine: false, lw: 11 });
+      shape(ctx, circle(256 + s * 70, 150, 15), lf, { shine: false, lw: 0.01 });
+    }
+    for (const s of [-1, 1]) shape(ctx, fuzzy(256 + s * 52, 446, 44, 32, 14, 0.05), f, { shade: df, shine: false, lw: 11, bounds: [256 + s * 52 - 44, 414, 88, 64] });
+    const body = fuzzy(256, 352, 84, 100, 22, 0.035);
+    shape(ctx, body, f, { shade: df, shine: false, bounds: [172, 252, 168, 200] });
+    fur(ctx, body, [172, 252, 168, 200], hexA(df, 0.6), 34, 7);
+    for (const s of [-1, 1]) shape(ctx, fuzzy(256 + s * 80, 352, 28, 72, 14, 0.05, -s * 0.22), f, { shade: df, shine: false, lw: 11, bounds: [256 + s * 80 - 28, 280, 56, 144] });
+    const head = fuzzy(256, 222, 94, 84, 26, 0.035);
+    shape(ctx, head, f, { shade: df, shine: false, bounds: [162, 138, 188, 168] });
+    fur(ctx, head, [162, 138, 188, 168], hexA(df, 0.55), 30, 11);
+    teddyFace(ctx, 222, 34, lf);
+    loop(ctx, 142, C.red, 24);
+  }
+
+  // Bear: the chunky, darker bear with curly fur.
+  function bigBear(ctx) {
+    const [f, df, lf] = [PLUSH.bear, PLUSH.dbear, PLUSH.lbear];
+    for (const s of [-1, 1]) {
+      shape(ctx, fuzzy(256 + s * 62, 146, 28, 28, 10, 0.08), f, { shade: df, shine: false, lw: 11 });
+      shape(ctx, circle(256 + s * 62, 148, 12), lf, { shine: false, lw: 0.01 });
+    }
+    const body = fuzzy(256, 348, 122, 114, 30, 0.035);
+    shape(ctx, body, f, { shade: df, shine: false, bounds: [134, 234, 244, 228] });
+    fur(ctx, body, [134, 234, 244, 228], hexA(df, 0.75), 46, 5, true);
+    for (const s of [-1, 1]) shape(ctx, fuzzy(256 + s * 114, 330, 32, 60, 14, 0.07, -s * 0.55), f, { shade: df, shine: false, lw: 11, bounds: [256 + s * 114 - 32, 270, 64, 120] });
+    for (const s of [-1, 1]) {
+      const foot = fuzzy(256 + s * 76, 446, 52, 36, 16, 0.06);
+      shape(ctx, foot, f, { shade: df, shine: false, lw: 11, bounds: [256 + s * 76 - 52, 410, 104, 72] });
+      fur(ctx, foot, [256 + s * 76 - 52, 410, 104, 72], hexA(df, 0.75), 6, 13 + s, true);
+    }
+    const head = fuzzy(256, 206, 88, 76, 26, 0.045);
+    shape(ctx, head, f, { shade: df, shine: false, bounds: [168, 130, 176, 152] });
+    fur(ctx, head, [168, 130, 176, 152], hexA(df, 0.75), 22, 3, true);
+    teddyFace(ctx, 206, 32, lf);
+    loop(ctx, 136, C.red, 24);
+  }
+
+  // Cluster: a cream fluffy duckling with an orange bill and feet.
+  function clusterDuck(ctx) {
+    const [f, df] = [PLUSH.duck, PLUSH.dduck];
+    for (const s of [-1, 1]) {
+      const foot = new Path2D();
+      const x = 256 + s * 62;
+      foot.moveTo(x - 46, 452);
+      foot.quadraticCurveTo(x - 50, 418, x, 418);
+      foot.quadraticCurveTo(x + 50, 418, x + 46, 452);
+      foot.quadraticCurveTo(x + 30, 470, x + 15, 458);
+      foot.quadraticCurveTo(x, 474, x - 15, 458);
+      foot.quadraticCurveTo(x - 30, 470, x - 46, 452);
+      foot.closePath();
+      shape(ctx, foot, PLUSH.bill, { shade: PLUSH.dbill, shine: false, lw: 10, bounds: [x - 50, 418, 100, 56] });
+    }
+    const body = fuzzy(256, 352, 108, 100, 28, 0.035);
+    shape(ctx, body, f, { shade: df, shine: false, bounds: [148, 252, 216, 200] });
+    fur(ctx, body, [148, 252, 216, 200], hexA(df, 0.9), 30, 17);
+    for (const s of [-1, 1]) {
+      const wing = fuzzy(256 + s * 104, 330, 34, 56, 14, 0.07, -s * 0.85);
+      shape(ctx, wing, f, { shade: df, shine: false, lw: 11, bounds: [256 + s * 104 - 34, 274, 68, 112] });
+    }
+    const head = fuzzy(256, 198, 94, 90, 28, 0.035);
+    shape(ctx, head, f, { shade: df, shine: false, bounds: [162, 108, 188, 180] });
+    fur(ctx, head, [162, 108, 188, 180], hexA(df, 0.9), 26, 23);
+    // a tuft of fluff on top
+    ctx.strokeStyle = OL;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    for (const [x1, c] of [[250, -18], [262, 14]]) {
+      ctx.beginPath();
+      ctx.moveTo(x1, 112);
+      ctx.quadraticCurveTo(x1 + c, 96, x1 + c * 1.4, 104);
+      ctx.stroke();
+    }
+    bead(ctx, 212, 196, 10);
+    bead(ctx, 300, 196, 10);
+    const bill = new Path2D();
+    bill.moveTo(214, 226);
+    bill.quadraticCurveTo(256, 206, 298, 226);
+    bill.quadraticCurveTo(306, 262, 256, 268);
+    bill.quadraticCurveTo(206, 262, 214, 226);
+    bill.closePath();
+    shape(ctx, bill, PLUSH.bill, { shade: PLUSH.dbill, shine: false, lw: 10, bounds: [210, 210, 92, 58] });
+    loop(ctx, 116, C.red, 22);
+  }
+
+  // The boiled egg: a white egg with a yolk face and corduroy legs.
+  function boiledEgg(ctx) {
+    for (const s of [-1, 1]) cordLeg(ctx, 256 + s * 40, 410, 52, -s * 0.12);
+    const egg = new Path2D();
+    egg.moveTo(256, 120);
+    egg.bezierCurveTo(338, 120, 372, 246, 370, 318);
+    egg.bezierCurveTo(368, 402, 322, 452, 256, 452);
+    egg.bezierCurveTo(190, 452, 144, 402, 142, 318);
+    egg.bezierCurveTo(140, 246, 174, 120, 256, 120);
+    egg.closePath();
+    shape(ctx, egg, PLUSH.egg, { shade: PLUSH.degg, shine: false, bounds: [142, 120, 228, 332] });
+    fur(ctx, egg, [142, 120, 228, 332], 'rgba(200,190,175,0.35)', 26, 29);
+    const yolk = fuzzy(256, 318, 74, 72, 24, 0.05);
+    shape(ctx, yolk, PLUSH.yolk, { shade: PLUSH.dyolk, shine: false, lw: 10, bounds: [182, 246, 148, 144] });
+    fur(ctx, yolk, [182, 246, 148, 144], hexA(PLUSH.dyolk, 0.5), 18, 31);
+    bead(ctx, 230, 312, 8);
+    bead(ctx, 282, 312, 8);
+    smile(ctx, 256, 340, 14, 5);
+    cheeks(ctx, 210, 302, 334, 11, 7);
+    loop(ctx, 126, C.red, 22);
+  }
+
+  // The earmuff buddies: a pink friend and a white friend side by side, each in earmuffs.
+  function earmuffBuddies(ctx) {
+    const pals = [
+      [168, '#F8D2D9', '#EDB4BF', '#FFF4E0', '#E9D9BF'],
+      [344, '#FFFFFF', '#E9E4DA', '#BFD6EA', '#94B4D2'],
+    ];
+    // the ribbon both hang from
+    ctx.lineCap = 'round';
+    for (const [x2, x1] of [[184, 248], [328, 264]]) {
+      ctx.strokeStyle = OL;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(x1, 118);
+      ctx.lineTo(x2, 206);
+      ctx.stroke();
+      ctx.strokeStyle = C.red;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    for (const [x, f, df, muff, dmuff] of pals) {
+      for (const s of [-1, 1]) cordLeg(ctx, x + s * 28, 360, 46, -s * 0.15, 28);
+      const body = fuzzy(x, 290, 82, 80, 26, 0.03);
+      shape(ctx, body, f, { shade: df, shine: false, bounds: [x - 82, 210, 164, 160] });
+      fur(ctx, body, [x - 82, 210, 164, 160], hexA(df, 0.6), 18, x);
+      // the headband over the top, and a fluffy muff on each side
+      ctx.strokeStyle = OL;
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.arc(x, 286, 80, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+      ctx.strokeStyle = muff;
+      ctx.lineWidth = 11;
+      ctx.stroke();
+      for (const s of [-1, 1]) shape(ctx, fuzzy(x + s * 80, 280, 26, 28, 12, 0.08), muff, { shade: dmuff, shine: false, lw: 10, bounds: [x + s * 80 - 26, 252, 52, 56] });
+      bead(ctx, x - 24, 290, 8);
+      bead(ctx, x + 24, 290, 8);
+      smile(ctx, x, 314, 12, 5);
+      cheeks(ctx, x - 44, x + 44, 310, 12, 8);
+    }
+    loop(ctx, 120, C.red, 22);
+  }
+
+  // Mr. Peanut: a tan peanut with a smile and corduroy legs.
+  function mrPeanut(ctx) {
+    for (const s of [-1, 1]) cordLeg(ctx, 256 + s * 34, 420, 50, 0, 32);
+    const nut = new Path2D();
+    nut.addPath(circle(256, 120, 18));
+    nut.addPath(ellipse(256, 200, 72, 78));
+    nut.addPath(ellipse(256, 272, 62, 40));
+    nut.addPath(ellipse(256, 352, 90, 96));
+    ctx.save();
+    ctx.lineWidth = 24;
+    ctx.strokeStyle = OL;
+    ctx.lineJoin = 'round';
+    ctx.stroke(nut);
+    ctx.restore();
+    ctx.fillStyle = PLUSH.nut;
+    ctx.fill(nut);
+    ctx.save();
+    ctx.clip(nut);
+    ctx.fillStyle = PLUSH.dnut;
+    ctx.beginPath();
+    ctx.ellipse(338, 404, 46, 70, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(314, 240, 26, 38, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    fur(ctx, nut, [166, 104, 180, 352], hexA(PLUSH.dnut, 0.7), 34, 37, true);
+    bead(ctx, 230, 196, 9);
+    bead(ctx, 282, 196, 9);
+    smile(ctx, 256, 226, 24, 5);
+    loop(ctx, 106, C.red, 20);
+  }
+
   // ---------- picture ornaments and little animals (0.12.1) ----------
   // Cut from the Sort art into assets/tree/items/<kind>.png (tools/import-tree-items.py). Ornaments hang from a
   // ribbon loop; the little animals (SKIRT_KINDS) stand with their feet at y = FEET and sit round the tree skirt.
@@ -1175,6 +1499,12 @@ const TreeArt = (() => {
     snowman: snowmanOrn,
     reindeer,
     cocoa,
+    'mr-teddy': mrTeddy,
+    bear: bigBear,
+    cluster: clusterDuck,
+    'boiled-egg': boiledEgg,
+    'earmuff-buddies': earmuffBuddies,
+    'mr-peanut': mrPeanut,
   };
   for (const kind of PIC_KINDS) DRAW[kind] = (ctx) => picture(ctx, kind);
 

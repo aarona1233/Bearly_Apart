@@ -15,7 +15,7 @@ const { BONUS_GIFTS, isPartGift, partOf } = require('./snowman');
 
 const DOORS = 29;
 const KINDS = ['ornament', 'note', 'snow', 'star', 'lights', 'yard', 'fight', 'kitchen'];
-const MORE = 3; // at most this many extras behind one door
+const MORE = 4; // at most this many extras behind one door
 
 // What the doors hold until Aaron fills them in: the "27" locket on Nov 27, the tree lights on Nov 28, the star on
 // Christmas Eve, two snow days and a note; every other door has one of the first ornaments, and Santa brings the rest
@@ -23,6 +23,8 @@ const MORE = 3; // at most this many extras behind one door
 const FIRST = ['bauble-zigzag', 'bauble-stripe', 'bauble-dots', 'star', 'snowflake', 'bell', 'candy-cane', 'gingerbread', 'bauble-snow', 'teardrop', 'pinecone', 'mitten', 'present', 'boba', 'plane', 'heart', 'heart-half', 'dudu', 'bubu', 'first-xmas', 'stocking', 'snowman', 'reindeer'];
 const ANIMALS = ['reindeer-tree', 'penguin', 'teddy-gift', 'rudolph', 'polar-bear', 'teddy-antlers', 'goose', 'penguin-hug', 'teddy-tree', 'reindeer-kiss', 'teddy-sleepy'];
 const DECOR = ['santa-star', 'holly', 'gold-bell', 'sock-flake', 'wreath', 'bauble-tree', 'snow-buddy', 'poinsettia', 'gift-stripe', 'bauble-mint', 'cocoa-mug', 'ginger-house', 'bow-cane', 'candle', 'santa', 'sock-tree', 'mini-tree', 'bauble-goldflake', 'sweets', 'santa-hat', 'gift-dots', 'jingle-bells', 'bauble-wave', 'sock-dots', 'ginger-santa', 'santa-sack', 'cocoa'];
+// The plush ornaments (0.15.3) come last, as one more extra on six doors spread through the season.
+const PLUSH = ['mr-teddy', 'bear', 'cluster', 'boiled-egg', 'earmuff-buddies', 'mr-peanut'];
 const SANTA_PARTS = { 'candy-cane': 'sm-red-nose', snowflake: 'sm-lights', snowman: 'sm-santa-hat', bubu: 'sm-bubu-ears', star: 'sm-dudu-ears', gingerbread: 'sm-crown' };
 const YARD_DOOR = {
   instead: 'bell',
@@ -51,6 +53,11 @@ function dealDoors() {
   rest.forEach((m, i) => doors[(i * 3) % doors.length].more.push(m));
   // A few snowman parts come later, as a third extra on doors after the yard's.
   for (const [item, part] of Object.entries(SANTA_PARTS)) doors[FIRST.indexOf(item)].more.push(part);
+  // The plushies, spread out over the doors that still have room. Not on the doors that turn into the yard, the fight
+  // or the kitchen: those take their own ornament in as an extra too.
+  const special = [YARD_DOOR.instead, FIGHT_DOOR.instead, KITCHEN_DOOR.instead];
+  const room = doors.map((d, i) => i).filter((i) => !special.includes(doors[i].item) && doors[i].more.length < MORE);
+  PLUSH.forEach((m, k) => doors[room[Math.floor(((k + 0.5) * room.length) / PLUSH.length)]].more.push(m));
   // The bell's door opens the snowman yard; the bell and the gold bell come with it from Santa. It stays in the same
   // place in the list, so no other door moves. (In the shipped doors.dat it trades places with the door that lands on
   // Dec 5 for Aaron and Yimei, so the yard is Dec 5 for them; swapping two entries moves only those two days.)
