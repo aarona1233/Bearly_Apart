@@ -156,9 +156,27 @@ class UI {
     if (IS_MAC) app.dock?.show();
     this.win.on('closed', () => {
       this.win = null;
+      this.letterBounds = null;
       this.actions.fightWindowClosed();
       if (IS_MAC && !this.kitchenOpen()) app.dock?.hide();
     });
+  }
+
+  // The Christmas letter plays in the window: as tall as the screen allows while it's on, then back to how it was.
+  letterStage(on) {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    if (on && !this.letterBounds && !win.isMaximized()) {
+      const b = win.getBounds();
+      const area = screen.getDisplayMatching(b).workArea;
+      const width = Math.min(area.width, Math.max(b.width, Math.round(area.height * 0.62)));
+      const x = Math.round(Math.max(area.x, Math.min(area.x + area.width - width, b.x + (b.width - width) / 2)));
+      this.letterBounds = b;
+      win.setBounds({ x, y: area.y, width, height: area.height }, true);
+    } else if (!on && this.letterBounds) {
+      win.setBounds(this.letterBounds, true);
+      this.letterBounds = null;
+    }
   }
 
   // The cookie kitchen's own window (kitchen.html), big enough to see the cookies close up. Only it runs the bake;
@@ -397,6 +415,7 @@ class UI {
     ipcMain.handle('app:booth-assets', () => actions.boothAssets());
     ipcMain.handle('app:tree', (_, action) => actions.treeAction(action));
     ipcMain.handle('app:tree-get', () => actions.treeView());
+    ipcMain.handle('app:letter-stage', (_, on) => this.letterStage(!!on));
     ipcMain.handle('app:yard', (_, action) => actions.yardAction(action));
     ipcMain.handle('app:yard-get', () => actions.yardView());
     ipcMain.handle('app:fight', (_, action) => actions.fightAction(action));

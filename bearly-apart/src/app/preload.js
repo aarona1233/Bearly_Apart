@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('ba', {
   onBoothNote: (fn) => ipcRenderer.on('booth-note', (_, text) => fn(text)),
   tree: (action) => ipcRenderer.invoke('app:tree', action),
   treeGet: () => ipcRenderer.invoke('app:tree-get'),
+  letterStage: (on) => ipcRenderer.invoke('app:letter-stage', on),
   onTree: (fn) => ipcRenderer.on('tree', (_, view) => fn(view)),
   yard: (action) => ipcRenderer.invoke('app:yard', action),
   yardGet: () => ipcRenderer.invoke('app:yard-get'),

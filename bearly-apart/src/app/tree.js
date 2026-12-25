@@ -541,6 +541,38 @@ function calClick(d) {
     }
   });
   const at = (ms, fn) => trFxTimers.push(setTimeout(fn, ms));
+  // December 25: the Christmas letter plays out of the open door first, then the day carries on where it left off.
+  if (tv.letter && d === tv.calendar.doors.length) {
+    trFx.end = Infinity;
+    trSantaPending = d;
+    const video = letterLoad();
+    const onDone = () => {
+      if (trFx?.d !== d) return;
+      if (!trShown || trView !== 'calendar') {
+        trFx = null;
+        trSantaPending = 0;
+        return;
+      }
+      trFx.t0 = performance.now() - CalendarArt.EVENT_AT;
+      trFx.end = trFx.t0 + CalendarArt.momentMs(d);
+      calMoment(d, CalendarArt.EVENT_AT);
+    };
+    return at(CalendarArt.EVENT_AT - 250, () => trFx?.d === d && letterPlay({ video, from: () => calDoorPoint(d), onDone }));
+  }
+  calMoment(d);
+}
+
+// The middle of a door, in window coordinates (null when the calendar isn't on screen).
+function calDoorPoint(d) {
+  if (!trCal?.isConnected) return null;
+  const r = trCal.getBoundingClientRect();
+  const door = CalendarArt.DOORS[d];
+  return { x: r.left + (door.x * r.width) / CalendarArt.W, y: r.top + (door.y * r.height) / CalendarArt.H };
+}
+
+// What follows a door opening: the day's event, the reward card, then Santa. `from`: how far into it we already are.
+function calMoment(d, from = 0) {
+  const at = (ms, fn) => trFxTimers.push(setTimeout(fn, Math.max(0, ms - from)));
   at(CalendarArt.EVENT_AT, calLayer);
   // Redraw the bear layer whenever one of the event's bears comes or goes.
   const doors = tv.calendar.doors.map((x) => (x.d === d ? { ...x, opened: true } : x));
@@ -644,6 +676,14 @@ function calRewardCard(door) {
     body.append(row);
   }
   const row = el('div', { className: 'tr-row' });
+  if (tv.letter && door.d === tv.calendar.doors.length)
+    row.append(
+      el('button', {
+        className: 'small',
+        textContent: '💌 Watch the Christmas letter',
+        onclick: () => letterPlay({ from: () => calDoorPoint(door.d) }),
+      }),
+    );
   if (r.kind === 'yard')
     row.append(
       el('button', {

@@ -19,6 +19,7 @@ const { runProbe } = require('./link-probe');
 const { localDate } = require('./booth');
 const { TreeSession } = require('./tree-session');
 const advent = require('./advent');
+const letter = require('./letter');
 const snowman = require('./snowman');
 const { KINDS: ORNAMENT_KINDS, doorLabel, dateName, LAST_DAY, said: ornamentSaid } = require('./tree');
 const { Relay } = require('./relay');
@@ -1118,6 +1119,38 @@ function loadDoors() {
   return (doorCache = advent.DEFAULT_CONTENTS);
 }
 
+// The Christmas letter: the video behind December 25, sealed with the pairing code (see letter.js). Only the start of
+// the file is read to see whether it's ours; the video is opened when it's asked for, and let go a while after.
+const LETTER_FILE = path.join(BUNDLED_ASSETS, 'advent', 'letter.dat');
+let letterHead = null;
+let letterVideo = null;
+let letterTimer = null;
+function letterReady() {
+  if (!letterHead) {
+    try {
+      const fd = fs.openSync(LETTER_FILE, 'r');
+      letterHead = Buffer.alloc(letter.HEAD);
+      fs.readSync(fd, letterHead, 0, letter.HEAD, 0);
+      fs.closeSync(fd);
+    } catch {
+      letterHead = Buffer.alloc(0); // this build has no letter
+    }
+  }
+  return letter.fits(letterHead, cfg().relay.topic);
+}
+
+function letterResponse(req) {
+  if (!letterVideo) {
+    letterVideo = letterReady() ? letter.open(fs.readFileSync(LETTER_FILE), cfg().relay.topic) : null;
+    log(letterVideo ? '[letter] opened' : '[letter] could not be opened on this computer');
+  }
+  if (!letterVideo) return new Response('not found', { status: 404 });
+  clearTimeout(letterTimer);
+  letterTimer = setTimeout(() => (letterVideo = null), 10 * 60_000);
+  const a = letter.answer(letterVideo.length, req.headers.get('range'));
+  return new Response(a.status === 416 ? null : letterVideo.subarray(a.start, a.end + 1), { status: a.status, headers: a.headers });
+}
+
 // The tree the window shows (`tree`) is the real one, or the Christmas demo's while that is on. The relay only ever
 // talks to the real one (`realTree`).
 let realTree = null;
@@ -1659,6 +1692,7 @@ app.whenReady().then(() => {
 
   protocol.handle('ba', (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, ''));
+    if (name === 'christmas-letter') return letterResponse(req);
     const file = resolveAsset(name);
     if (!file) return new Response('not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
@@ -1822,7 +1856,7 @@ app.whenReady().then(() => {
     pairingCode: () => encodePairing(cfg()),
     linkCode: () => encodeLink(cfg()),
     deviceName: DEVICE_NAME,
-    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, runLinkTest, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => tree.view(), yardAction, yardView, fightAction, fightView, fightWindowClosed, kitchenAction, kitchenView, kitchenWindowClosed, logFile: () => log.file() },
+    actions: { sendEvent, preview, snooze, snoozeUntilMorning, saveSettings, pair, resetPairing, userAssetsDir, checkTextAccess, relaunch, checkForUpdates, setUpdateKey, runChecks, checkReport, fetchPartnerLog, runLinkTest, toggleHoliday, unlockTester, lockTester, testCandy, dismissCandyRecap, draftAction, draftView: () => draftGame.view(), boothAction, boothView: () => booth.view(), boothPhotos: (sid) => booth.photos(sid), boothAssets, treeAction, treeView: () => ({ ...tree.view(), letter: letterReady() }), yardAction, yardView, fightAction, fightView, fightWindowClosed, kitchenAction, kitchenView, kitchenWindowClosed, logFile: () => log.file() },
   });
   activity.on('change', () => ui.refresh());
   ui.start();
