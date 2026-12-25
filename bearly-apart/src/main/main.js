@@ -1058,7 +1058,7 @@ function boothTick() {
   const today = localDate(Date.now());
   if (st().boothTicketDay === today || inRange(cfg().quietHours) || powerMonitor.getSystemIdleTime() > 120 || guard?.locked) return;
   stores.state.set({ boothTicketDay: today });
-  player.play({ scene: 'booth-open', priority: 4, label: '📸 the photo booth is open', vars: brain.vars() });
+  player.play({ scene: booth.theme() === 'christmas' ? 'booth-open-christmas' : 'booth-open', priority: 4, label: '📸 the photo booth is open', vars: brain.vars() });
   ui?.refresh();
 }
 

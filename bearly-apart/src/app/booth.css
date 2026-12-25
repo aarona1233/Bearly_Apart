@@ -529,3 +529,51 @@ button.bt-swatch.on {
   font-weight: 700;
   color: var(--muted);
 }
+
+/* ---------- Christmas Day (.bt-xmas, while the booth is open for Christmas) ----------
+   Pine curtains under a roof of snow, coloured bulbs on the sign, and a candy cane frame round the camera. */
+.bt-xmas {
+  --curtain: #2a6a4b;
+  --curtain-dark: #17402e;
+}
+.bt-xmas .bt-sign {
+  padding-top: 46px;
+  border: 5px solid #d5333f;
+}
+.bt-xmas .bt-sign::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  background: radial-gradient(ellipse 27px 15px at 27px 5px, #fff 97%, transparent) 0 0 / 54px 24px repeat-x, radial-gradient(ellipse 18px 21px at 18px 0, #fff 97%, transparent) 12px 0 / 88px 24px repeat-x;
+  filter: drop-shadow(0 2px 0 rgba(20, 50, 40, 0.35));
+}
+.bt-xmas .bt-bulbs {
+  inset: 29px 10px auto;
+  height: 12px;
+  background:
+    radial-gradient(circle, #ff6b62 0 4px, rgba(255, 107, 98, 0.35) 5px, transparent 6px) 0 0 / 88px 12px repeat-x,
+    radial-gradient(circle, #ffd35c 0 4px, rgba(255, 211, 92, 0.35) 5px, transparent 6px) 22px 0 / 88px 12px repeat-x,
+    radial-gradient(circle, #8fe3a1 0 4px, rgba(143, 227, 161, 0.35) 5px, transparent 6px) 44px 0 / 88px 12px repeat-x,
+    radial-gradient(circle, #8ccbff 0 4px, rgba(140, 203, 255, 0.35) 5px, transparent 6px) 66px 0 / 88px 12px repeat-x;
+  animation: bt-xmas-twinkle 1.6s ease-in-out infinite;
+}
+@keyframes bt-xmas-twinkle {
+  50% {
+    opacity: 0.55;
+  }
+}
+.bt-xmas .bt-cam {
+  border: 10px solid transparent;
+  background:
+    linear-gradient(#1b1416, #1b1416) padding-box,
+    repeating-linear-gradient(135deg, #d5333f 0 14px, #fffaf4 14px 28px) border-box;
+}
+.bt-xmas .bt-slotbar {
+  background: repeating-linear-gradient(135deg, #d5333f 0 14px, #fffaf4 14px 28px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-xmas .bt-bulbs {
+    animation: none;
+  }
+}

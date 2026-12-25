@@ -29,9 +29,25 @@ test('the booth unlocks at the start of the 24th on the earlier clock, and close
   assert.strictEqual(B.isBoothDay(Date.parse('2026-11-26T08:30:00Z'), [ny, la]), false);
   assert.strictEqual(B.isBoothDay(Date.parse('2026-11-24T12:00:00Z'), [ny, la]), true); // morning of the 24th
   assert.strictEqual(B.boothOver(Date.parse('2026-11-26T07:00:00Z'), [ny, la]), false);
-  assert.strictEqual(B.boothOver(Date.parse('2026-11-26T09:00:00Z'), [ny, la]), true);
   assert.strictEqual(B.cityOf(la), 'Los Angeles');
   assert.strictEqual(B.cityOf('UTC'), '');
+});
+
+test('the booth opens again for Christmas Day, on either clock, and closes once both are past it', () => {
+  const ny = 'America/New_York';
+  const la = 'America/Los_Angeles';
+  const at = (t) => B.isBoothDay(Date.parse(t), [ny, la]);
+  assert.strictEqual(at('2026-12-10T18:00:00Z'), false, 'closed between the two openings');
+  assert.strictEqual(at('2026-12-25T04:59:00Z'), false); // 11:59 pm on the 24th in New York
+  assert.strictEqual(at('2026-12-25T05:00:00Z'), true); // midnight in New York
+  assert.strictEqual(at('2026-12-25T22:00:00Z'), true); // the afternoon of the 25th
+  assert.strictEqual(at('2026-12-26T07:30:00Z'), true); // 11:30 pm on the 25th in LA
+  assert.strictEqual(at('2026-12-26T08:00:00Z'), false); // both are on the 26th
+  assert.strictEqual(B.boothTheme(Date.parse('2026-12-25T22:00:00Z'), [ny, la]), 'christmas');
+  assert.strictEqual(B.boothTheme(Date.parse('2026-11-25T18:00:00Z'), [ny, la]), '');
+  assert.strictEqual(B.boothTheme(Date.parse('2026-12-26T09:00:00Z'), [ny, la]), '');
+  assert.strictEqual(B.boothOver(Date.parse('2026-12-10T18:00:00Z'), [ny, la]), false, 'one more opening to come');
+  assert.strictEqual(B.boothOver(Date.parse('2026-12-26T09:00:00Z'), [ny, la]), true);
 });
 
 test('settings only take known values', () => {
@@ -264,4 +280,51 @@ test('closed days: no new visits unless the tester section is unlocked', async (
   assert.strictEqual((await A.booth.start({ mode: 'test' })).ok, false);
   A.booth.tester = () => true;
   assert.strictEqual((await A.booth.start({ mode: 'test' })).ok, true);
+});
+
+test('Christmas Day: a visit starts in the Christmas look, and keeps what you change it to', async () => {
+  const w = world();
+  w.advance(20 * 24 * 3600_000); // December 15, closed
+  const A = w.computer('aaron', 'desk', 'yimei');
+  const Y = w.computer('yimei', 'mac', 'aaron', { tz: 'America/Los_Angeles', theirTz: 'America/New_York' });
+  A.booth.tester = () => true;
+  const old = await A.booth.start({ mode: 'test' });
+  await A.booth.act({ type: 'set', sid: old.sid, patch: { design: 'moon', deco: 'halloween', occasion: 'Boo', places: { aaron: 'the Bronx' } } });
+  assert.strictEqual(A.booth.view().theme, '');
+  w.advance(10 * 24 * 3600_000); // December 25
+  assert.strictEqual(Y.booth.isOpen(), true, 'open for her without the tester section');
+  assert.strictEqual(Y.booth.view().theme, 'christmas');
+
+  const { sid } = await A.booth.start({ mode: 'together' });
+  await w.settle();
+  const mine = A.booth.view().sessions.find((x) => x.sid === sid).settings;
+  assert.deepStrictEqual([mine.design, mine.deco, mine.filter, mine.occasion], ['candycane', 'christmas', 'warm', 'Merry Christmas ♡']);
+  assert.strictEqual(mine.places.aaron, 'the Bronx', 'where you are carries over');
+  assert.deepStrictEqual(Y.booth.view().sessions.find((x) => x.sid === sid).settings, mine, 'she gets the same look');
+  assert.strictEqual((await Y.booth.act({ type: 'accept', sid })).ok, true);
+  await w.settle();
+  await Y.booth.act({ type: 'set', sid, patch: { design: 'sweater', color: 'holly', stickers: [{ k: 'art-santa-hat', x: 0.3, y: 0.2, s: 0.25, r: -8 }] } });
+  await w.settle();
+  const now = A.booth.view().sessions.find((x) => x.sid === sid).settings;
+  assert.deepStrictEqual([now.design, now.color, now.stickers.length], ['sweater', 'holly', 1]);
+
+  w.advance(60_000);
+  const next = await A.booth.start({ mode: 'test' });
+  const again = A.booth.view().sessions.find((x) => x.sid === next.sid).settings;
+  assert.deepStrictEqual([again.design, again.color], ['sweater', 'holly'], 'the next visit keeps the look you changed to');
+});
+
+test('the window draws every design, colour, decoration and sticker the app lets through', () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'booth-strip.js'), 'utf8');
+  const win = vm.runInNewContext(`${src}\n;({ designs: Object.keys(DESIGNS), designNames: Object.keys(DESIGN_INFO), colors: Object.keys(COLOR_INFO), decos: Object.keys(DECO_INFO), filters: Object.keys(FILTER_INFO), emoji: Object.keys(EMOJI_STICKERS), art: XMAS_ART.map((k) => 'art-' + k) })`, {});
+  const same = (a, b, what) => assert.deepStrictEqual([...a].sort(), [...b].sort(), what);
+  same(win.designs, B.DESIGNS, 'designs');
+  same(win.designNames, B.DESIGNS, 'design names');
+  same(win.colors, B.COLORS, 'colours');
+  same(win.decos, B.DECOS, 'decorations');
+  same(win.filters, B.FILTERS, 'filters');
+  same([...win.emoji, ...win.art], B.STICKERS.filter((k) => !/^(pair|wiggle|happy|letter|dance|boba)-/.test(k)), 'stickers');
+  const { KINDS } = require('../src/app/tree-art');
+  for (const k of win.art) assert.ok(['art-santa-hat', 'art-antlers'].includes(k) || KINDS.includes(k.slice(4)), `${k} has a drawing`);
 });

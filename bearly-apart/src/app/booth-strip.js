@@ -22,6 +22,9 @@ const STICKER_PACKS = {
   anniversary: { label: 'Anniversary', items: { ring: '💍', bouquet: '💐', champagne: '🍾', lovebirds: '🕊️' } },
 };
 const EMOJI_STICKERS = Object.assign({}, ...Object.values(STICKER_PACKS).map((p) => p.items));
+// The Christmas pack's drawn stickers (their names on a strip start with "art-", see ART_STICKERS in main/booth.js):
+// a hat and antlers to wear, drawn below, and ornaments off the tree.
+const XMAS_ART = ['santa-hat', 'antlers', 'candy-cane', 'gingerbread', 'stocking', 'cocoa', 'mr-teddy', 'bear', 'cluster', 'boiled-egg', 'earmuff-buddies', 'mr-peanut'];
 
 // Strip colours. paper: the background; pop: a stronger shade for stripes, lines and night skies; ink/sub: the words.
 const COLOR_INFO = {
@@ -38,7 +41,12 @@ const COLOR_INFO = {
   green: { label: 'Pine', paper: '#2c5a42', pop: '#4f9a72', ink: '#fff4e0', sub: '#cfe8d8', dark: true },
   navy: { label: 'Navy', paper: '#1f2a48', pop: '#4a5f94', ink: '#fff4e0', sub: '#c9cfe6', dark: true },
   black: { label: 'Black', paper: '#1b1517', pop: '#4a3a3e', ink: '#f3e1c4', sub: '#e8a24a', dark: true },
+  cranberry: { label: 'Cranberry', paper: '#8f2230', pop: '#d8a53c', ink: '#fff4e0', sub: '#ffd9c2', dark: true },
+  holly: { label: 'Holly', paper: '#1d4a37', pop: '#cf3a45', ink: '#fff4e0', sub: '#cfe8d8', dark: true },
+  gold: { label: 'Gold', paper: '#f4e2ae', pop: '#b98a24', ink: '#6b2a22', sub: '#8a6a22' },
+  frost: { label: 'Frost', paper: '#e4eff8', pop: '#c8404c', ink: '#8f2230', sub: '#3f6f8f' },
 };
+const XMAS_COLORS = ['cranberry', 'holly', 'gold', 'frost'];
 
 const DECO_INFO = {
   none: { label: 'None' },
@@ -59,6 +67,8 @@ const DESIGN_INFO = {
   letter: { label: 'Love Letter' },
   moon: { label: 'Same Moon' },
   snow: { label: 'First Snow' },
+  candycane: { label: '🍭 Candy Cane' },
+  sweater: { label: '🧶 Cozy Sweater' },
 };
 // css: a quick look-alike for the live camera; the strip itself uses the real filter below.
 const FILTER_INFO = {
@@ -582,14 +592,417 @@ const DESIGNS = {
     },
     behind: true,
   },
+  candycane: {
+    side: 104,
+    top: 250,
+    foot: 670,
+    footGap: 26,
+    gap: 48,
+    ink: '#8f2230',
+    sub: '#3d6b52',
+    bg(g, rand, c) {
+      g.fillStyle = c ? c.paper : '#a42a37';
+      g.fillRect(0, 0, STRIP_W, STRIP_H);
+      // Soft snow over the paper, then a candy cane border all the way round.
+      g.fillStyle = c && !c.dark ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.22)';
+      for (let k = 0; k < 220; k++) {
+        g.beginPath();
+        g.arc(rand() * STRIP_W, rand() * STRIP_H, 3 + rand() * 9, 0, Math.PI * 2);
+        g.fill();
+      }
+      candyBorder(g, 40, c && !c.dark ? c.pop : '#d5333f');
+    },
+    crown(g) {
+      pineSwag(g, 40, STRIP_W - 40, 66, 84);
+      bow(g, STRIP_W / 2, 142, 150);
+    },
+    frame(g, r) {
+      g.save();
+      g.shadowColor = 'rgba(50,8,14,.45)';
+      g.shadowBlur = 20;
+      g.shadowOffsetY = 6;
+      g.fillStyle = '#fffaf2';
+      g.fillRect(r.x - 16, r.y - 16, r.w + 32, r.h + 32);
+      g.restore();
+      g.strokeStyle = '#d8a53c';
+      g.lineWidth = 4;
+      g.strokeRect(r.x - 8, r.y - 8, r.w + 16, r.h + 16);
+    },
+    behind: true,
+    card: '#fffaf2',
+    foot2(g, f) {
+      hollySprig(g, STRIP_W / 2, f.y + f.h - 74, 150);
+    },
+    festive: true,
+  },
+  sweater: {
+    side: 100,
+    top: 260,
+    foot: 710,
+    footGap: 26,
+    gap: 108,
+    ink: '#8f2230',
+    sub: '#3d6b52',
+    bg(g, rand, c, L) {
+      knit(g, c, L);
+    },
+    frame(g, r) {
+      g.save();
+      g.shadowColor = 'rgba(40,8,12,.4)';
+      g.shadowBlur = 16;
+      g.shadowOffsetY = 5;
+      g.fillStyle = '#fff6e6';
+      roundRect(g, r.x - 18, r.y - 18, r.w + 36, r.h + 36, 14);
+      g.fill();
+      g.restore();
+      stitches(g, r.x - 10, r.y - 10, r.w + 20, r.h + 20, '#b8323f');
+    },
+    behind: true,
+    card: '#fff6e6',
+    foot2(g, f) {
+      stitches(g, f.x + 16, f.y + 16, f.w - 32, f.h - 182, '#b8323f');
+    },
+    festive: true,
+    ownCorners: true,
+  },
 };
+
+// ---------- Christmas drawings ----------
+
+// Slanted red and white stripes in a band of this width along all four edges, with a thin gold line inside.
+function candyBorder(g, w, color) {
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, STRIP_W, STRIP_H);
+  g.rect(w, w, STRIP_W - w * 2, STRIP_H - w * 2);
+  g.clip('evenodd');
+  g.fillStyle = '#fffaf4';
+  g.fillRect(0, 0, STRIP_W, STRIP_H);
+  g.fillStyle = color;
+  const step = 80; // both sides divide by it, so the stripes meet at the edges
+  for (let d = -STRIP_H; d < STRIP_W; d += step) {
+    g.beginPath();
+    g.moveTo(d, STRIP_H);
+    g.lineTo(d + STRIP_H, 0);
+    g.lineTo(d + STRIP_H + step * 0.55, 0);
+    g.lineTo(d + step * 0.55, STRIP_H);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = '#d8a53c';
+  g.lineWidth = 5;
+  g.strokeRect(w + 2, w + 2, STRIP_W - w * 2 - 4, STRIP_H - w * 2 - 4);
+}
+
+// A pine garland hanging in two swags, with little lights in it.
+function pineSwag(g, x1, x2, y, sag) {
+  const rand = seededRandom('pine');
+  const mid = (x1 + x2) / 2;
+  const at = (x) => {
+    const half = x < mid ? (x - x1) / (mid - x1) : (x - mid) / (x2 - mid);
+    return y + Math.sin(half * Math.PI) * sag;
+  };
+  g.save();
+  g.lineCap = 'round';
+  for (const [color, len, width] of [['#17402e', 40, 8], ['#2b6a4a', 34, 6], ['#4a9468', 25, 4]]) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    for (let x = x1; x <= x2; x += 5) {
+      const a = rand() * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(x, at(x));
+      g.lineTo(x + Math.cos(a) * len, at(x) + Math.sin(a) * len * 0.8);
+      g.stroke();
+    }
+  }
+  const colors = ['#ff5a52', '#ffd35c', '#6fd48b', '#74b9ff'];
+  let k = 0;
+  for (let x = x1 + 42; x < x2 - 20; x += 76, k++) {
+    if (Math.abs(x - mid) < 96) continue; // the bow sits there
+    const ly = at(x) + (k % 2 ? 14 : -8);
+    g.save();
+    g.shadowColor = colors[k % 4];
+    g.shadowBlur = 30;
+    g.fillStyle = colors[k % 4];
+    g.beginPath();
+    g.ellipse(x, ly, 13, 17, 0.2, 0, Math.PI * 2);
+    g.fill();
+    g.fill();
+    g.restore();
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    g.beginPath();
+    g.arc(x - 4, ly - 6, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
+const OUTLINE = '#4a251f';
+function inked(g, fill, w) {
+  g.fillStyle = fill;
+  g.fill();
+  g.strokeStyle = OUTLINE;
+  g.lineWidth = w;
+  g.lineJoin = 'round';
+  g.stroke();
+}
+
+// A red ribbon bow, its knot at (x, y), w wide.
+function bow(g, x, y, w) {
+  g.save();
+  g.translate(x, y);
+  g.scale(w / 100, w / 100);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    g.beginPath(); // tail
+    g.moveTo(2, 4);
+    g.bezierCurveTo(14, 18, 18, 34, 32, 48);
+    g.lineTo(18, 47);
+    g.lineTo(10, 56);
+    g.bezierCurveTo(6, 38, 2, 22, -2, 8);
+    g.closePath();
+    inked(g, '#b8323f', 3);
+    g.beginPath(); // loop
+    g.moveTo(4, 0);
+    g.bezierCurveTo(14, -26, 44, -32, 49, -16);
+    g.bezierCurveTo(53, 0, 50, 16, 44, 19);
+    g.bezierCurveTo(30, 22, 14, 14, 4, 0);
+    g.closePath();
+    inked(g, '#d8404c', 3);
+    g.beginPath(); // the fold inside the loop
+    g.moveTo(12, -2);
+    g.bezierCurveTo(22, -14, 34, -16, 40, -10);
+    g.bezierCurveTo(34, -2, 24, 2, 12, -2);
+    g.fillStyle = '#9c2432';
+    g.fill();
+    g.restore();
+  }
+  g.beginPath();
+  g.roundRect(-9, -10, 18, 20, 7);
+  inked(g, '#d8404c', 3);
+  g.restore();
+}
+
+// Two holly leaves and three berries, w wide, its middle at (x, y).
+function hollySprig(g, x, y, w) {
+  g.save();
+  g.translate(x, y);
+  g.scale(w / 100, w / 100);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    g.rotate(-0.16);
+    g.beginPath();
+    g.moveTo(2, 0);
+    for (const [cx, cy, ex, ey] of [[8, -7, 14, -15], [20, -9, 28, -16], [33, -8, 41, -11], [43, -4, 50, 0], [43, 4, 41, 11], [33, 8, 28, 16], [20, 9, 14, 15], [8, 7, 2, 0]]) g.quadraticCurveTo(cx, cy, ex, ey);
+    inked(g, '#2f7a53', 2.6);
+    g.beginPath();
+    g.moveTo(6, 0);
+    g.lineTo(42, 0);
+    g.strokeStyle = '#1d4a37';
+    g.lineWidth = 2;
+    g.stroke();
+    g.restore();
+  }
+  for (const [bx, by] of [[-8, 3], [8, 3], [0, -9]]) {
+    g.beginPath();
+    g.arc(bx, by, 8.5, 0, Math.PI * 2);
+    inked(g, '#d8333f', 2.6);
+    g.beginPath();
+    g.arc(bx - 2.6, by - 3, 2.2, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.fill();
+  }
+  g.restore();
+}
+
+// A Santa hat w wide, the middle of its fur band at (x, y).
+function santaHat(g, x, y, w, rot = 0, flip = false) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.scale((flip ? -w : w) / 116, w / 116);
+  g.beginPath();
+  g.moveTo(-40, 0);
+  g.bezierCurveTo(-40, -38, -16, -72, 14, -70);
+  g.bezierCurveTo(42, -68, 58, -40, 58, -12);
+  g.bezierCurveTo(50, -18, 46, -30, 34, -36);
+  g.bezierCurveTo(38, -22, 40, -10, 40, 0);
+  g.closePath();
+  inked(g, '#d5333f', 5);
+  g.beginPath(); // a soft shadow under the fold
+  g.moveTo(34, -36);
+  g.bezierCurveTo(24, -42, 12, -44, 2, -40);
+  g.strokeStyle = 'rgba(110,16,28,.55)';
+  g.lineWidth = 4;
+  g.lineCap = 'round';
+  g.stroke();
+  const fluff = (list) => {
+    g.fillStyle = OUTLINE;
+    for (const [cx, cy, r] of list) g.beginPath(), g.arc(cx, cy, r + 2.6, 0, Math.PI * 2), g.fill();
+    g.fillStyle = '#fffdf9';
+    for (const [cx, cy, r] of list) g.beginPath(), g.arc(cx, cy, r, 0, Math.PI * 2), g.fill();
+  };
+  fluff([[58, -8, 8], [52, -3, 7], [64, -3, 7], [58, 2, 7]]);
+  fluff([-42, -30, -18, -6, 6, 18, 30, 42].map((cx, i) => [cx, 3 + (i % 2 ? 1.5 : -1.5), 11]));
+  g.fillStyle = 'rgba(160,185,210,.35)';
+  for (const cx of [-36, -12, 12, 36]) g.beginPath(), g.ellipse(cx, 9, 7, 2.6, 0, 0, Math.PI * 2), g.fill();
+  g.restore();
+}
+
+// A headband with reindeer antlers and ears, w wide, the middle of the band's ends at (x, y).
+function antlers(g, x, y, w) {
+  g.save();
+  g.translate(x, y);
+  g.scale(w / 120, w / 120);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const stroke = (width, color, draw) => {
+    g.beginPath();
+    draw();
+    g.lineWidth = width + 5;
+    g.strokeStyle = OUTLINE;
+    g.stroke();
+    g.beginPath();
+    draw();
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  };
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    stroke(9, '#a5714a', () => {
+      g.moveTo(24, -30);
+      g.bezierCurveTo(26, -48, 36, -62, 40, -84);
+      g.moveTo(29, -50);
+      g.bezierCurveTo(22, -58, 18, -66, 17, -74);
+      g.moveTo(34, -62);
+      g.bezierCurveTo(46, -64, 54, -70, 57, -78);
+    });
+    g.beginPath(); // ear
+    g.ellipse(48, -18, 17, 9, -0.5, 0, Math.PI * 2);
+    inked(g, '#c08a5e', 3);
+    g.beginPath();
+    g.ellipse(48.5, -18, 10, 4.6, -0.5, 0, Math.PI * 2);
+    g.fillStyle = '#f3b8a8';
+    g.fill();
+    g.restore();
+  }
+  stroke(7, '#b8323f', () => {
+    g.moveTo(-50, 4);
+    g.bezierCurveTo(-40, -44, 40, -44, 50, 4);
+  });
+  g.restore();
+  hollySprig(g, x - w * 0.13, y - w * 0.29, w * 0.3);
+}
+
+// A dashed line of thread just inside a box.
+function stitches(g, x, y, w, h, color) {
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = 5;
+  g.lineCap = 'round';
+  g.setLineDash([18, 16]);
+  roundRect(g, x, y, w, h, 10);
+  g.stroke();
+  g.restore();
+}
+
+// Knitting charts: '.' is the sweater's own colour, w cream, g the second colour, y gold. Each repeats sideways.
+const KNIT = {
+  zigzag: ['w...g...', '.w.....w', '..w...w.', 'g..w.w..'],
+  hearts: ['.w.w....', 'wwwww.g.', '.www.ggg', '..w...g.'],
+  flakes: ['.....w......', '..w..w..w...', '...w.w.w....', '....www.....', '.wwwwwwwww..', '....www.....', '...w.w.w....', '..w..w..w...', '.....w......'],
+  trees: ['.....y......', '.....g......', '....ggg.....', '...ggggg..w.', '....ggg.....', '...ggggg....', '..ggggggg...', '.ggggggggg..', '.....w......'],
+  band: ['ww', '.w', 'gg', 'w.', 'ww'],
+};
+
+// The whole strip knitted: rows of little V stitches, with charts above, between and below the photos.
+function knit(g, c, L) {
+  const cw = 20;
+  const ch = 16;
+  const base = c ? (c.dark ? c.paper : toward6(c.pop, 0, 0.12)) : '#a42a37';
+  const green = c?.label === 'Holly' || c?.label === 'Pine' ? '#d8404c' : '#2f7a53';
+  const colors = { '.': base, w: '#fff3df', g: green, y: '#f0c24b' };
+  const tiles = {};
+  for (const [k, color] of Object.entries(colors)) {
+    const t = makeCanvas(cw, ch + 8);
+    const tg = t.getContext('2d');
+    tg.fillStyle = shade(color, 0.3);
+    tg.fillRect(0, 0, cw, ch + 8);
+    for (const s of [-1, 1]) {
+      const grad = tg.createLinearGradient(0, 0, 0, ch + 8);
+      grad.addColorStop(0, tint(color, 0.16));
+      grad.addColorStop(1, shade(color, 0.1));
+      tg.fillStyle = grad;
+      tg.save();
+      tg.translate(cw / 2 + s * cw * 0.24, ch / 2 + 2);
+      tg.rotate(s * 0.5);
+      tg.beginPath();
+      tg.ellipse(0, 0, cw * 0.21, ch * 0.66, 0, 0, Math.PI * 2);
+      tg.fill();
+      tg.restore();
+    }
+    tiles[k] = t;
+  }
+  const rows = Math.ceil(STRIP_H / ch);
+  const chart = new Array(rows).fill(null);
+  const place = (name, y, h) => {
+    const p = KNIT[name];
+    const first = Math.round((y + h / 2) / ch - p.length / 2);
+    p.forEach((line, i) => (chart[first + i] = line));
+  };
+  place('band', 0, 80);
+  place('flakes', 84, 150);
+  L.frames.slice(1).forEach((r, i) => place(i % 2 ? 'zigzag' : 'hearts', L.frames[i].y + L.frames[i].h, r.y - L.frames[i].y - L.frames[i].h));
+  place('trees', STRIP_H - 176, 150);
+  const cols = Math.ceil(STRIP_W / cw);
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const line = chart[y];
+      // Between the charts, single cream stitches scattered like snow.
+      const ch1 = line ? line[(x + 1) % line.length] : y % 6 === 0 && (x + (y % 12 ? 3 : 0)) % 6 === 0 ? 'w' : '.';
+      g.drawImage(tiles[ch1], 0, 0, cw, ch, x * cw, y * ch, cw, ch);
+    }
+}
+const toward6 = (h, to, t) => `#${hexRgb(h).map((v) => Math.round(v + (to - v) * t).toString(16).padStart(2, '0')).join('')}`;
+
+// The drawn stickers as pictures, for the palette, the layer you drag them on, and the strip itself.
+function xmasArt() {
+  const out = {};
+  for (const k of XMAS_ART) {
+    const c = makeCanvas(640, 640);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (k === 'santa-hat') santaHat(g, 300, 480, 500);
+    else if (k === 'antlers') antlers(g, 320, 520, 560);
+    else TreeArt.drawOrnament(g, k, undefined, 320, 60, 560);
+    out[`art-${k}`] = trimmed(c).toDataURL('image/png');
+  }
+  return out;
+}
+
+// The picture without its empty edges.
+function trimmed(c) {
+  const { width: w, height: h } = c;
+  const p = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let [x1, y1, x2, y2] = [w, h, 0, 0];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (p[(y * w + x) * 4 + 3] > 8) (x1 = Math.min(x1, x)), (y1 = Math.min(y1, y)), (x2 = Math.max(x2, x)), (y2 = Math.max(y2, y));
+  if (x2 < x1) return c;
+  const out = makeCanvas(x2 - x1 + 1, y2 - y1 + 1);
+  out.getContext('2d').drawImage(c, -x1, -y1);
+  return out;
+}
 
 function layout(design, n) {
   const d = DESIGNS[design] || DESIGNS.classic;
   const h = Math.floor((STRIP_H - d.top - d.foot - d.gap * (n - 1)) / n);
   return {
     frames: [...Array(n)].map((_, i) => ({ x: d.side, y: d.top + i * (h + d.gap), w: STRIP_W - d.side * 2, h })),
-    foot: { x: d.side, y: STRIP_H - d.foot + 20, w: STRIP_W - d.side * 2, h: d.foot - 40 },
+    foot: { x: d.side, y: STRIP_H - d.foot + 20 + (d.footGap || 0), w: STRIP_W - d.side * 2, h: d.foot - 40 - (d.footGap || 0) },
   };
 }
 
@@ -768,19 +1181,23 @@ function drawDeco(g, name, d, L, rand) {
       g.restore();
     }
   }
-  if (typeof deco.top === 'function') deco.top(g, d);
-  else {
+  // The Christmas designs come with lights and edges of their own, so Christmas adds only the corners there.
+  const festive = name === 'christmas' && d.festive;
+  if (typeof deco.top === 'function') {
+    if (!festive) deco.top(g, d);
+  } else {
     const size = Math.min(76, d.top - 18);
     // The moon design keeps its moon in the middle.
     const xs = d === DESIGNS.moon ? [0.18, 0.82] : [0.2, 0.5, 0.8];
     xs.forEach((fx, i) => emoji(g, deco.top[i === 1 && xs.length === 2 ? 2 : i], STRIP_W * fx, d.top / 2, size, (rand() - 0.5) * 0.4));
   }
   const side = Math.min(64, d.side - 6);
-  L.frames.forEach((r, i) => {
+  if (!festive) L.frames.forEach((r, i) => {
     const ch = deco.sides[i % deco.sides.length];
     const x = i % 2 ? STRIP_W - d.side / 2 : d.side / 2;
     emoji(g, ch, x, r.y + r.h * 0.38, side, (rand() - 0.5) * 0.8);
   });
+  if (festive && d.ownCorners) return;
   emoji(g, deco.corners[0], 120, STRIP_H - 110, 120, -0.12);
   emoji(g, deco.corners[1], STRIP_W - 120, STRIP_H - 110, 120, 0.12);
 }
@@ -862,7 +1279,7 @@ async function drawStrip(canvas, opts) {
   const n = then ? 5 : 4;
   const L = layout(settings.design, n);
   const color = COLOR_INFO[settings.color]?.paper ? COLOR_INFO[settings.color] : null;
-  d.bg(g, rand, color);
+  d.bg(g, rand, color, L);
   if (d.texture === 'paper') paperTexture(g, rand);
   d.crown?.(g); // a decoration above the first shot
   const ph = [placeholder(opts.names.left, ['#e9d5c4', '#c9a98f']), placeholder(opts.names.right, ['#f3e4ea', '#d9b8c4'])];
@@ -899,7 +1316,7 @@ async function drawStrip(canvas, opts) {
   }
   if (settings.stamp) drawDateStamp(g, L.frames[3], opts.when);
   drawDeco(g, settings.deco, d, L, seededRandom(`${opts.seed}:deco`));
-  if (settings.bears) drawFrameBears(g, L.frames, opts.bears, assets);
+  if (settings.bears) drawFrameBears(g, L.frames, opts.bears, assets, settings.deco === 'christmas');
   if (settings.tags !== false) drawNameTags(g, L.frames[0], opts.names);
   drawFooter(g, d, L.foot, opts);
   if (opts.stickers !== false) for (const s of settings.stickers || []) drawSticker(g, s, assets);
@@ -907,20 +1324,24 @@ async function drawStrip(canvas, opts) {
 }
 
 // Peeking from the bottom corners: Dudu on Dudu's person's side, Bubu on the other. On shot 4 they meet on the seam.
-function drawFrameBears(g, frames, bears, assets) {
-  const put = (img, x, y, h, flip) => {
+// At Christmas they wear Santa hats.
+// Where a hat sits on each picture: [middle x, band y, width] as parts of the picture's width, height and width, then a tilt.
+const HAT_AT = { wiggle: [0.5, 0.1, 0.6, -0.1], happy: [0.47, 0.1, 0.58, -0.1], letter: [0.5, 0.1, 0.62, 0.02], 'pair-cuddle': [[0.36, 0.27, 0.34, -0.2], [0.68, 0.23, 0.36, 0.06]] };
+function drawFrameBears(g, frames, bears, assets, hats) {
+  const put = (img, x, y, h, flip, name) => {
     if (!img) return;
     const w = h * (img.width / img.height);
     g.save();
     g.translate(x, y);
     if (flip) g.scale(-1, 1);
     g.drawImage(img, 0, -h, w, h); // mirrored, this still lands to the left of x
+    if (hats) for (const [hx, hy, hw, tilt] of [HAT_AT[name]].flat(Array.isArray(HAT_AT[name][0]) ? 1 : 0)) santaHat(g, hx * w, -h + hy * h, hw * w, tilt);
     g.restore();
   };
   frames.slice(0, 3).forEach((r, i) => {
     const h = Math.min(200, r.h * 0.34);
-    put(assets[`${FRAME_BEARS[i]}-${bears.left}`], r.x - 34, r.y + r.h + 26, h, false);
-    put(assets[`${FRAME_BEARS[i]}-${bears.right}`], r.x + r.w + 34, r.y + r.h + 26, h, true);
+    put(assets[`${FRAME_BEARS[i]}-${bears.left}`], r.x - 34, r.y + r.h + 26, h, false, FRAME_BEARS[i]);
+    put(assets[`${FRAME_BEARS[i]}-${bears.right}`], r.x + r.w + 34, r.y + r.h + 26, h, true, FRAME_BEARS[i]);
   });
   const r = frames[3];
   const pair = assets['pair-cuddle'];
@@ -928,7 +1349,7 @@ function drawFrameBears(g, frames, bears, assets) {
     const h = Math.min(220, r.h * 0.38);
     const w = h * (pair.width / pair.height);
     // The picture has Dudu on the left; flip it if Dudu's person is on the right.
-    put(pair, bears.left === 'cream' ? r.x + r.w / 2 + w / 2 : r.x + r.w / 2 - w / 2, r.y + r.h + 30, h, bears.left === 'cream');
+    put(pair, bears.left === 'cream' ? r.x + r.w / 2 + w / 2 : r.x + r.w / 2 - w / 2, r.y + r.h + 30, h, bears.left === 'cream', 'pair-cuddle');
   }
 }
 

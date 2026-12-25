@@ -311,7 +311,7 @@ function homeScreen() {
       { className: 'bt-sign' },
       el('div', { className: 'bt-bulbs' }),
       el('b', { textContent: 'BEARLY BOOTH' }),
-      el('small', { textContent: v.open ? 'open today only 📸' : v.canShoot ? 'tester mode: open for testing' : 'closed: your strips are below' }),
+      el('small', { textContent: v.theme === 'christmas' ? '🎄 open for Christmas, today only 🎄' : v.open ? 'open today only 📸' : v.canShoot ? 'tester mode: open for testing' : 'closed: your strips are below' }),
     ),
   );
   if (v.canShoot) {
@@ -393,10 +393,14 @@ function optionsPanel(s, { compact = false } = {}) {
     }
     return row;
   };
-  box.append(el('label', { textContent: 'Strip design' }), chips(Object.keys(DESIGN_INFO), DESIGN_INFO, 'design'));
+  box.append(el('label', { textContent: 'Strip design' }), chips(boothView.theme === 'christmas' ? ['candycane', 'sweater', ...Object.keys(DESIGN_INFO).filter((k) => !['candycane', 'sweater'].includes(k))] : Object.keys(DESIGN_INFO), DESIGN_INFO, 'design'));
   box.append(el('label', { textContent: 'Filter' }), chips(Object.keys(FILTER_INFO), FILTER_INFO, 'filter'));
   const swatches = el('div', { className: 'bt-swatches' });
-  for (const [k, c] of Object.entries(COLOR_INFO)) {
+  // On Christmas Day the Christmas colours come first.
+  const order = Object.keys(COLOR_INFO);
+  if (boothView.theme === 'christmas') order.sort((a, b) => (b === 'auto') - (a === 'auto') || XMAS_COLORS.includes(b) - XMAS_COLORS.includes(a));
+  for (const k of order) {
+    const c = COLOR_INFO[k];
     const b = el('button', { className: `bt-swatch${(st.color || 'auto') === k ? ' on' : ''}${k === 'auto' ? ' auto' : ''}`, title: c.label, onclick: () => setSetting({ color: k }, { now: true }) || renderBooth(true) });
     if (c.paper) b.style.background = `linear-gradient(135deg, ${c.paper} 55%, ${c.pop} 55%)`;
     swatches.append(b);
@@ -610,6 +614,7 @@ function stickerPalette(s) {
   box.append(tabs);
   const row = el('div', { className: 'bt-palette' });
   for (const [k, e] of Object.entries(STICKER_PACKS[pack].items)) row.append(el('button', { className: 'bt-st', textContent: e, onclick: () => addSticker(s, k) }));
+  if (pack === 'christmas') for (const k of XMAS_ART) row.append(el('button', { className: 'bt-st img', onclick: () => addSticker(s, `art-${k}`) }, el('img', { src: bz.assets?.[`art-${k}`] || '', alt: '' })));
   const me = data.config.me.character;
   const other = me === 'brown' ? 'cream' : 'brown';
   for (const k of ['wiggle', 'happy', 'letter', 'dance', 'boba'].flatMap((p) => [`${p}-${me}`, `${p}-${other}`]).concat(['pair-cuddle', 'pair-hug', 'pair-together']))
@@ -764,7 +769,8 @@ async function renderBooth(force) {
   if (!root || !document.querySelector('[data-page="booth"].on')) return;
   if (bz.shooting) return; // the countdown owns the screen
   if (!boothView) boothView = await window.ba.boothGet();
-  if (!bz.assets) bz.assets = await window.ba.boothAssets();
+  if (!bz.assets) bz.assets = { ...(await window.ba.boothAssets()), ...xmasArt() };
+  root.classList.toggle('bt-xmas', boothView.theme === 'christmas');
   const s = session();
   if (bz.sid && !s) bz.sid = '';
   const key = JSON.stringify([bz.sid, bz.round, bz.flipped, bz.big, bz.saved, bz.cameraError, s && { ...s, settings: undefined }, s?.settings, boothView.open, boothView.canShoot, !s && boothView.sessions.map((x) => [x.sid, x.status, x.mine, x.theirs])]);

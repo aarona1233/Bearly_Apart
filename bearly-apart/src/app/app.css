@@ -238,6 +238,16 @@ button.icon-btn.on {
   color: var(--ink);
   border-bottom-color: var(--caramel);
 }
+/* five or six rooms open: smaller tabs, so they all fit without scrolling (two rows in the narrowest window) */
+.subtabs.many {
+  gap: 0;
+  flex-wrap: wrap;
+}
+.subtabs.many button {
+  padding: 7px 5px 8px;
+  gap: 3px;
+  font-size: 0.86em;
+}
 /* all five rooms in the narrowest window (420 px): smaller tabs so the row still fits, with a dot or two lit */
 @media (max-width: 500px) {
   .subtabs {

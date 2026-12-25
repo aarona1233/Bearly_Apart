@@ -187,6 +187,7 @@ function renderLive() {
   $('tree-dot').hidden = !live.tree?.needsMe;
   // Rooms shows when any room is open; its dot when any room is waiting for you.
   $('rooms-tab').hidden = !openRooms().length;
+  document.querySelector('.subtabs[data-group="rooms"]').classList.toggle('many', openRooms().length > 4);
   $('rooms-dot').hidden = GROUPS.rooms.every((r) => $(`${r}-dot`).hidden || $(`${r}-tab`).hidden);
   // A room that closes while it's on screen sends you to another one.
   const on = document.querySelector('[data-page].on')?.dataset.page;

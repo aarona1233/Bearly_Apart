@@ -44,6 +44,9 @@ class BoothSession {
   isOpen() {
     return B.isBoothDay(this.now(), this.zones());
   }
+  theme() {
+    return B.boothTheme(this.now(), this.zones());
+  }
   // The Draft tab unlocks at the same moment as the booth.
   draftUnlocked() {
     return B.unlocked(this.now(), this.zones()) || this.tester();
@@ -134,10 +137,12 @@ class BoothSession {
     return { createdAt: this.now(), settings: this.lastSettings(), ready: {}, pub: {}, go: 0, uploaded: {}, needAt: 0, ...fields };
   }
 
-  // A new visit starts with the look you used last time.
+  // A new visit starts with the look you used last time. The first one of a dressed-up opening starts in its look.
   lastSettings() {
     const last = Object.values(this.data.sessions).sort((a, b) => b.createdAt - a.createdAt)[0];
-    return B.cleanSettings(last ? { design: last.settings.design, filter: last.settings.filter, occasion: last.settings.occasion, places: last.settings.places, color: last.settings.color, deco: last.settings.deco, tags: last.settings.tags, bears: last.settings.bears, times: last.settings.times, stamp: last.settings.stamp, prompts: last.settings.prompts } : {});
+    const opening = B.openingAt(this.now(), this.zones());
+    const look = opening && !(last && B.openingAt(last.createdAt, this.zones()) === opening) ? B.THEME_LOOKS[opening.theme] : null;
+    return B.cleanSettings(look || {}, B.cleanSettings(last ? { design: last.settings.design, filter: last.settings.filter, occasion: last.settings.occasion, places: last.settings.places, color: last.settings.color, deco: last.settings.deco, tags: last.settings.tags, bears: last.settings.bears, times: last.settings.times, stamp: last.settings.stamp, prompts: last.settings.prompts } : {}));
   }
 
   async act(a) {
@@ -454,7 +459,7 @@ class BoothSession {
         rev: s.rev || 0,
         seenStrip: !!s.seenStrip,
       }));
-    return { open: this.isOpen(), canShoot: this.canShoot(), over: B.boothOver(this.now(), this.zones()), names, me: this.me(), them: this.them(), zones: { [this.me()]: this.zones()[0], [this.them() || 'partner']: this.config().partner.timezone || '' }, sessions };
+    return { open: this.isOpen(), theme: this.theme(), canShoot: this.canShoot(), over: B.boothOver(this.now(), this.zones()), names, me: this.me(), them: this.them(), zones: { [this.me()]: this.zones()[0], [this.them() || 'partner']: this.config().partner.timezone || '' }, sessions };
   }
 
   // The photos as data URLs: { [person id]: [four], then }.
