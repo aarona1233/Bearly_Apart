@@ -59,12 +59,14 @@ The old Draft Night game, with Bubu and Dudu. You each get $20, twelve items go 
 
 ## 📸 The Booth tab (Bearly Booth)
 
-A photo booth for the two of you. It is unlocked from **Tuesday, November 24, 2026** (0.11.2 opened it as soon as it installs) on whichever of your clocks gets there first (so both apps unlock at the same moment) and stays open until both of you are past November 25. Your strips stay in the tab after that. Both computers need this version.
+A photo booth for the two of you. It was open on **November 24 and 25, 2026**, and it opens again for **Christmas Day, December 25** (needs 0.15.5 on both computers). It opens at midnight on whichever of your clocks gets there first and closes once both of you are past the day. Your strips stay in the tab after that.
+
+- **Christmas Day:** the booth is dressed up, and new strips start as a Candy Cane strip that says *Merry Christmas ♡*. You can change any of it. New for Christmas: the Candy Cane and Cozy Sweater designs, four colours (Cranberry, Holly, Gold and Frost), Santa hats on the corner bears, and stickers you can wear or place: a Santa hat, antlers and ornaments off your tree, the plushies included.
 
 - **Together:** one of you invites, you pick the look together, both press *I’m ready*, and the countdown runs on both computers at the same moment. Each of the four shots is you on one side and them on the other, meeting in the middle.
 - **Take my half now:** take your four whenever you like; they take theirs later and the strip develops once both halves are in.
 - **Test mode:** take both halves yourself to try designs and filters. Nothing is sent. Before the unlock, the Booth and Draft tabs show only on a computer with the tester section unlocked (Check tab).
-- **Extras:** six strip designs in any of twelve colours, seven filters, holiday decorations (Thanksgiving, Christmas, Valentine’s, New Year, Halloween, birthday, anniversary) with sticker packs to match, name tags showing whose side is whose, tiny Bubu and Dudu in the corners, both local times, a date stamp, stickers, a then & now photo as a fifth frame, a note on the back, and a 4x6 print sheet with two strips (one each). Saved strips go to Pictures › Bearly Apart.
+- **Extras:** eight strip designs in any of sixteen colours, seven filters, holiday decorations (Thanksgiving, Christmas, Valentine’s, New Year, Halloween, birthday, anniversary) with sticker packs to match, name tags showing whose side is whose, tiny Bubu and Dudu in the corners, both local times, a date stamp, stickers, a then & now photo as a fifth frame, a note on the back, and a 4x6 print sheet with two strips (one each). Saved strips go to Pictures › Bearly Apart.
 - **Privacy:** the photos travel as ntfy attachments sealed with a key only your two apps have (it’s made fresh for each visit). The relay only ever holds noise, and keeps it for about 3 hours.
 - **Her Mac** asks once to allow the camera. If it was refused: System Settings → Privacy & Security → Camera → switch on Bearly Apart.
 
